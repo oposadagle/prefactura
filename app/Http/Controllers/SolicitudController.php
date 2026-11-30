@@ -248,79 +248,32 @@ class SolicitudController extends Controller
         $incluidos = (['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE']);
         $excluidos = (['Servicio cancelado']);
 
-        // Filtros
-        $year = $request->input('year');
-        $month = $request->input('month');
+        // Rango de fechas (por defecto, últimos 3 meses)
+        $fechaInicio = $request->input('fecha_inicio');
+        $fechaFin = $request->input('fecha_fin');
 
-        $query = DB::table('peticiones')
+        $esFechaValida = fn ($valor) => $valor && preg_match('/^\d{4}-\d{2}-\d{2}$/', $valor);
+
+        if (! $esFechaValida($fechaInicio)) {
+            $fechaInicio = Carbon::now('America/Bogota')->subMonths(2)->startOfMonth()->toDateString();
+        }
+        if (! $esFechaValida($fechaFin)) {
+            $fechaFin = Carbon::now('America/Bogota')->endOfMonth()->toDateString();
+        }
+        if ($fechaInicio > $fechaFin) {
+            [$fechaInicio, $fechaFin] = [$fechaFin, $fechaInicio];
+        }
+
+        $diarias = DB::table('peticiones')
             ->whereNotNull('razon')
             ->where('costo', '>', 0)
             ->whereIn('paytype', $incluidos)
-            ->whereNotIn('states', $excluidos);
-
-        if ($year && $year !== 'todos') {
-            $query->whereRaw('EXTRACT(YEAR FROM fecha_cargue::timestamp) = ?', [$year]);
-            if ($month && $month !== 'todos') {
-                $query->whereRaw('EXTRACT(MONTH FROM fecha_cargue::timestamp) = ?', [$month]);
-            }
-        } else {
-            // Rango predeterminado si no hay filtro: últimos 3 meses aprox
-            $startOfLastMonth = Carbon::now()->subMonth(2)->startOfMonth()->toDateString();
-            $endOfCurrentMonth = Carbon::now()->endOfMonth()->toDateString();
-            $query->whereBetween('fecha_cargue', [$startOfLastMonth, $endOfCurrentMonth]);
-        }
-
-        $diarias = $query->orderBy('fecha_cargue', 'desc')->get();
-
-        $manifiestos = $diarias->pluck('razon')->filter()->unique()->toArray();
-        $novedadesSums = DB::table('novedades')
-            ->whereIn('manifiesto', $manifiestos)
-            ->where('tipo_novedad', '!=', 'ACUERDO DE PAGO')
-            ->select('manifiesto', DB::raw('SUM(valor) as total_novedades'))
-            ->groupBy('manifiesto')
-            ->pluck('total_novedades', 'manifiesto');
-
-        // Acuerdos de pago trasladados desde un servicio anterior de la misma placa
-        // (cuando el pago ya estaba completo, el descuento se aplica al siguiente servicio)
-        $idsAnticipo = $diarias->pluck('id')->filter()->toArray();
-        $trasladosSums = DB::table('novedades')
-            ->where('tipo_novedad', 'ACUERDO DE PAGO')
-            ->whereIn('ide_aplicado', $idsAnticipo)
-            ->select('ide_aplicado', DB::raw('SUM(valor) as total_traslado'))
-            ->groupBy('ide_aplicado')
-            ->pluck('total_traslado', 'ide_aplicado')
-            ->toArray();
-
-        foreach ($diarias as $diario) {
-            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fenv_cumplido, 9, $festivos);
-            $esContado = in_array($diario->paytype, ['CONTADO', 'CONTADO AM.', 'CONTADO PM.']);
-            $novedadesPropias = floatval($novedadesSums[$diario->razon] ?? 0);
-            $diario->total_traslado = floatval($trasladosSums[$diario->id] ?? 0);
-            $diario->total_novedades = $novedadesPropias + $diario->total_traslado;
-
-            if ($esContado) {
-                // CONTADO: el traslado se descuenta SOLO del VALOR A PAGAR (no del valor saldo)
-                $diario->saldo_total = floatval($diario->valor_saldo) - floatval($diario->deducciones) - $novedadesPropias;
-                $diario->valor_a_pagar = floatval($diario->valor_a_pagar) - $diario->total_traslado;
-            } else {
-                // Otros tipos: el traslado se descuenta del VALOR SALDO (reflejado en SALDO TOTAL)
-                $diario->saldo_total = floatval($diario->valor_saldo) - floatval($diario->deducciones) - $diario->total_novedades;
-            }
-        }
-
-        // Obtener fechas disponibles para los selectores
-        $availableDatesRaw = DB::table('peticiones')
-            ->selectRaw('EXTRACT(YEAR FROM fecha_cargue::timestamp) as year, EXTRACT(MONTH FROM fecha_cargue::timestamp) as month')
-            ->whereNotNull('fecha_cargue')
-            ->distinct()
-            ->orderBy('year', 'desc')
-            ->orderBy('month', 'desc')
+            ->whereNotIn('states', $excluidos)
+            ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin])
+            ->orderBy('fecha_cargue', 'desc')
             ->get();
 
-        $availableDates = [];
-        foreach ($availableDatesRaw as $date) {
-            $availableDates[(int) $date->year][] = (int) $date->month;
-        }
+        $this->enriquecerAnticipos($diarias, $festivos);
 
         $registroManifiestos = DB::table('manifiestos_cumplido')->where('id', 1)->first();
         $manifiestosGlobales = $registroManifiestos ? json_decode($registroManifiestos->manifiestos, true) : null;
@@ -357,7 +310,49 @@ class SolicitudController extends Controller
         $novedadesMesesDisponibles = $novedadesDates[$novedadesAnio] ?? [];
         rsort($novedadesMesesDisponibles);
 
-        return view('Solicitud.anticipo', compact('diarias', 'festivos', 'userName', 'availableDates', 'year', 'month', 'hayManifiestos', 'novedadesAnios', 'novedadesMesesDisponibles', 'novedadesAnio', 'novedadesMes', 'novedadesDates'));
+        return view('Solicitud.anticipo', compact('diarias', 'festivos', 'userName', 'fechaInicio', 'fechaFin', 'hayManifiestos', 'novedadesAnios', 'novedadesMesesDisponibles', 'novedadesAnio', 'novedadesMes', 'novedadesDates'));
+    }
+
+    private function enriquecerAnticipos($diarias, array $festivos)
+    {
+        $manifiestos = $diarias->pluck('razon')->filter()->unique()->toArray();
+
+        $novedadesSums = DB::table('novedades')
+            ->whereIn('manifiesto', $manifiestos)
+            ->where('tipo_novedad', '!=', 'ACUERDO DE PAGO')
+            ->select('manifiesto', DB::raw('SUM(valor) as total_novedades'))
+            ->groupBy('manifiesto')
+            ->pluck('total_novedades', 'manifiesto');
+
+        // Acuerdos de pago trasladados desde un servicio anterior de la misma placa
+        // (cuando el pago ya estaba completo, el descuento se aplica al siguiente servicio)
+        $idsAnticipo = $diarias->pluck('id')->filter()->toArray();
+        $trasladosSums = DB::table('novedades')
+            ->where('tipo_novedad', 'ACUERDO DE PAGO')
+            ->whereIn('ide_aplicado', $idsAnticipo)
+            ->select('ide_aplicado', DB::raw('SUM(valor) as total_traslado'))
+            ->groupBy('ide_aplicado')
+            ->pluck('total_traslado', 'ide_aplicado')
+            ->toArray();
+
+        foreach ($diarias as $diario) {
+            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fenv_cumplido, 9, $festivos);
+            $esContado = in_array($diario->paytype, ['CONTADO', 'CONTADO AM.', 'CONTADO PM.']);
+            $novedadesPropias = floatval($novedadesSums[$diario->razon] ?? 0);
+            $diario->total_traslado = floatval($trasladosSums[$diario->id] ?? 0);
+            $diario->total_novedades = $novedadesPropias + $diario->total_traslado;
+
+            if ($esContado) {
+                // CONTADO: el traslado se descuenta SOLO del VALOR A PAGAR (no del valor saldo)
+                $diario->saldo_total = floatval($diario->valor_saldo) - floatval($diario->deducciones) - $novedadesPropias;
+                $diario->valor_a_pagar = floatval($diario->valor_a_pagar) - $diario->total_traslado;
+            } else {
+                // Otros tipos: el traslado se descuenta del VALOR SALDO (reflejado en SALDO TOTAL)
+                $diario->saldo_total = floatval($diario->valor_saldo) - floatval($diario->deducciones) - $diario->total_novedades;
+            }
+        }
+
+        return $diarias;
     }
 
     public function exportarNovedadesExcel(Request $request)
@@ -1468,19 +1463,22 @@ class SolicitudController extends Controller
 
     public function adelanto(Request $request)
     {
-        $year = $request->input('year');
-        $month = $request->input('month');
+        $fechaInicio = $request->input('fecha_inicio');
+        $fechaFin = $request->input('fecha_fin');
 
-        $filename = 'anticipos';
-        if ($year && $year !== 'todos') {
-            $filename .= '_'.$year;
-            if ($month && $month !== 'todos') {
-                $filename .= '_'.str_pad($month, 2, '0', STR_PAD_LEFT);
-            }
-        } else {
-            $filename .= '_todo';
+        $esFechaValida = fn ($valor) => $valor && preg_match('/^\d{4}-\d{2}-\d{2}$/', $valor);
+
+        if (! $esFechaValida($fechaInicio)) {
+            $fechaInicio = Carbon::now('America/Bogota')->subMonths(2)->startOfMonth()->toDateString();
         }
-        $filename .= '.csv';
+        if (! $esFechaValida($fechaFin)) {
+            $fechaFin = Carbon::now('America/Bogota')->endOfMonth()->toDateString();
+        }
+        if ($fechaInicio > $fechaFin) {
+            [$fechaInicio, $fechaFin] = [$fechaFin, $fechaInicio];
+        }
+
+        $filename = 'anticipos_'.$fechaInicio.'_'.$fechaFin.'.csv';
 
         $headers = [
             'Content-type' => 'text/csv',
@@ -1494,50 +1492,44 @@ class SolicitudController extends Controller
         $excluidos = ['Servicio cancelado'];
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
 
-        $callback = function () use ($incluidos, $excluidos, $festivos, $year, $month) {
+        $callback = function () use ($incluidos, $excluidos, $festivos, $fechaInicio, $fechaFin) {
             $file = fopen('php://output', 'w');
 
             // Add UTF-8 BOM for Excel compatibility (essential for Spanish characters)
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
             fputcsv($file, [
-                'ID', 'FECHA CARGUE', 'FACTURA', 'MANIFIESTO', 'MEDIO DE PAGO', 'ESTADO', 'CLIENTE', 'ORIGEN', 'DESTINO', 'PLACA',
-                'CONDUCTOR', 'PAGAR_ANTICIPO_A', 'CEDULA_ANTICIPO', 'PAGAR_SALDO_A', 'CEDULA_SALDO', 'PAGAR_CONTADO_A', 'CEDULA_CONTADO',
-                'FACT ELECTRONICA', 'TIPO VEHICULO', 'COSTO', 'EXTRA', 'PAGO COMPLETO', 'VALOR A PAGAR', 'RETEFUENTE', 'RETEICA', 'SEGURO',
-                'ANTICIPO', 'ESTADO ANTICIPO', 'VALOR SALDO', 'OTRAS DEDUCCIONES', 'SALDO TOTAL', 'ESTADO SALDO', 'RECIBIDO CUMPLIDO',
-                'TIPO PAGO', 'FECHA ENVIO CUMPLIDO', 'FECHA TENTATIVA', 'ENVIADO', 'NOTAS DEDUCCIONES',
+                'MANIFIESTO', 'FECHA CARGUE', 'FACTURA', 'CONDICION DE PAGO', 'ESTADO', 'NOTAS', 'CLIENTE', 'ORIGEN', 'DESTINO', 'PLACA',
+                'CONDUCTOR', 'PAGAR ANTICIPO A', 'CEDULA ANTICIPO', 'PAGAR SALDO A', 'CEDULA SALDO', 'PAGAR CONTADO A', 'CEDULA CONTADO',
+                'FACT ELECTRONICA', 'TIPO VEHICULO', 'PAGO COMPLETO', 'TIPO LEGALIZACION', 'CENTRO DE COSTO', 'COSTO', 'VALOR ANTICIPO', 'EXTRA',
+                'VALOR A PAGAR', 'RETEFUENTE', 'RETEICA', 'FOPAT', 'SEGURO', 'VALOR SALDO', 'OTROS', 'NOVEDADES', 'SALDO TOTAL',
+                'ESTADO ANTICIPO', 'ESTADO SALDO', 'RECIBIDO CUMPLIDO', 'TIPO PAGO', 'FECHA ENVIO CUMPLIDO', 'FECHA TENTATIVA', 'NOTAS DEDUCCIONES',
             ], ';');
 
-            $query = DB::table('peticiones')
+            DB::table('peticiones')
                 ->select(
-                    'id', 'fecha_cargue', 'factura', 'razon', 'paytype', 'state', 'cliente', 'origen', 'destino', 'placa', 'conductor',
-                    'pagant', 'cpagant', 'pagsal', 'cpagsal', 'pagcon', 'cpagcon', 'facele', 'tipo_vehiculo', 'costo', 'costo_tiposerv',
-                    'pago_completo', 'valor_a_pagar', 'retefuente', 'reteica', 'seguro', 'anticipo', 'estado_anticipo', 'valor_saldo',
-                    'deducciones', 'saldo_total', 'estado_saldo', 'recibido_cumplido', 'tipo_pago', 'fecha_envio', 'fenv_cumplido', 'enviado', 'notasded'
+                    'id', 'razon', 'fecha_cargue', 'factura', 'paytype', 'state', 'antnote', 'cliente', 'origen', 'destino', 'placa', 'conductor',
+                    'pagant', 'cpagant', 'pagsal', 'cpagsal', 'pagcon', 'cpagcon', 'facele', 'tipo_vehiculo', 'pago_completo',
+                    'tipo_legalizacion', 'centro_costo', 'costo', 'anticipo', 'costo_tiposerv', 'valor_a_pagar', 'retefuente', 'reteica', 'fopat', 'seguro',
+                    'valor_saldo', 'deducciones', 'estado_anticipo', 'pagado', 'recibido_cumplido', 'tipo_pago', 'fenv_cumplido', 'notasded'
                 )
                 ->whereNotNull('razon')
                 ->where('costo', '>', 0)
                 ->whereIn('paytype', $incluidos)
-                ->whereNotIn('states', $excluidos);
-
-            if ($year && $year !== 'todos') {
-                $query->whereRaw('EXTRACT(YEAR FROM fecha_cargue::timestamp) = ?', [$year]);
-                if ($month && $month !== 'todos') {
-                    $query->whereRaw('EXTRACT(MONTH FROM fecha_cargue::timestamp) = ?', [$month]);
-                }
-            }
-            // Si no se especifica año/mes, no hay filtro de fecha_cargue -> HISTORICO!
-
-            $query->orderBy('fecha_cargue', 'desc')
+                ->whereNotIn('states', $excluidos)
+                ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin])
+                ->orderBy('fecha_cargue', 'desc')
                 ->chunk(500, function ($records) use ($file, $festivos) {
+                    $this->enriquecerAnticipos($records, $festivos);
+
                     foreach ($records as $record) {
                         fputcsv($file, [
-                            $record->id,
+                            $record->razon,
                             $record->fecha_cargue,
                             $record->factura,
-                            $record->razon,
                             $record->paytype,
                             $record->state,
+                            $record->antnote,
                             $record->cliente,
                             $record->origen,
                             $record->destino,
@@ -1551,24 +1543,27 @@ class SolicitudController extends Controller
                             $record->cpagcon,
                             $record->facele,
                             $record->tipo_vehiculo,
-                            $record->costo,
-                            $record->costo_tiposerv,
                             $record->pago_completo,
+                            $record->tipo_legalizacion,
+                            $record->centro_costo,
+                            $record->costo,
+                            $record->anticipo,
+                            $record->costo_tiposerv,
                             $record->valor_a_pagar,
                             $record->retefuente,
                             $record->reteica,
+                            $record->fopat,
                             $record->seguro,
-                            $record->anticipo,
-                            $record->estado_anticipo,
                             $record->valor_saldo,
                             $record->deducciones,
+                            $record->total_novedades,
                             $record->saldo_total,
-                            $record->estado_saldo,
+                            $record->estado_anticipo,
+                            $record->pagado ? 'PAGADO' : 'PENDIENTE POR PAGAR',
                             $record->recibido_cumplido,
                             $record->tipo_pago,
                             $record->fenv_cumplido,
-                            $this->calcularFechaTentativa($record->fenv_cumplido, 9, $festivos),
-                            $record->enviado,
+                            $record->fecha_tentativa,
                             $record->notasded,
                         ], ';');
                     }

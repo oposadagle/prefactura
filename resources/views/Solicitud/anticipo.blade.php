@@ -122,19 +122,11 @@
 
                 <div class="d-flex align-items-center">
                     <form method="GET" action="{{ route('solicitud.anticipo') }}" class="d-flex align-items-center">
-                        <!-- Selectores únicos de Año y Mes -->
-                        <select name="year" id="year_select" class="form-select me-2"
-                            style="width: 100px; font-size: 12px;">
-                            <option value="todos">Año (Todos)</option>
-                            @foreach (array_keys($availableDates) as $y)
-                                <option value="{{ $y }}" {{ $year == $y ? 'selected' : '' }}>
-                                    {{ $y }}</option>
-                            @endforeach
-                        </select>
-                        <select name="month" id="month_select" class="form-select me-2"
-                            style="width: 120px; font-size: 12px;">
-                            <option value="todos">Mes (Todos)</option>
-                        </select>
+                        <!-- Rango de fechas -->
+                        <input type="date" name="fecha_inicio" value="{{ $fechaInicio }}" class="form-control me-2"
+                            style="width: 150px; font-size: 12px;" title="Fecha inicio">
+                        <input type="date" name="fecha_fin" value="{{ $fechaFin }}" class="form-control me-2"
+                            style="width: 150px; font-size: 12px;" title="Fecha fin">
 
                         <!-- Botón para Filtrar Vista -->
                         <button type="submit" class="btn btn-dark me-3"
@@ -1007,53 +999,6 @@
         });
     </script>
 @endif
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const availableDates = @json($availableDates);
-        const monthsNames = {
-            1: 'Enero',
-            2: 'Febrero',
-            3: 'Marzo',
-            4: 'Abril',
-            5: 'Mayo',
-            6: 'Junio',
-            7: 'Julio',
-            8: 'Agosto',
-            9: 'Septiembre',
-            10: 'Octubre',
-            11: 'Noviembre',
-            12: 'Diciembre'
-        };
-
-        const yearSelect = document.getElementById('year_select');
-        const monthSelect = document.getElementById('month_select');
-
-        const selectedYear = "{{ $year }}";
-        const selectedMonth = "{{ $month }}";
-
-        function updateMonths(ySelect, mSelect, sMonth = 'todos') {
-            const year = ySelect.value;
-            mSelect.innerHTML = '<option value="todos">Mes (Todos)</option>';
-
-            if (year !== 'todos' && availableDates[year]) {
-                const months = availableDates[year].sort((a, b) => a - b);
-                months.forEach(m => {
-                    const option = document.createElement('option');
-                    option.value = m;
-                    option.textContent = monthsNames[m] || m;
-                    if (m == sMonth) option.selected = true;
-                    mSelect.appendChild(option);
-                });
-            }
-        }
-
-        if (yearSelect) {
-            yearSelect.addEventListener('change', () => updateMonths(yearSelect, monthSelect));
-            updateMonths(yearSelect, monthSelect, selectedMonth);
-        }
-    });
-</script>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
