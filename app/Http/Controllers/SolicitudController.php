@@ -428,62 +428,76 @@ class SolicitudController extends Controller
     {
         $ids = $request->input('ids');
 
+        // Se acepta arreglo o cadena separada por comas (evita el límite max_input_vars)
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+
         if (empty($ids) || ! is_array($ids)) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se recibieron identificadores v├ílidos.',
+                'message' => 'No se recibieron identificadores válidos.',
+            ]);
+        }
+
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => is_numeric($id))));
+
+        if (empty($ids)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se recibieron identificadores válidos.',
             ]);
         }
 
         try {
-            $peticiones = DB::table('peticiones')
+            $ahora = Carbon::now('America/Bogota');
+            $fecha = $ahora->toDateString();
+
+            $registros = DB::table('peticiones')
                 ->leftJoin(DB::raw("(SELECT solicitud_id, MIN(created_at)::date as fecha_llegada FROM solicitudes_logs WHERE campo = 'enviado' GROUP BY solicitud_id) as logs_envio"), 'peticiones.id', '=', 'logs_envio.solicitud_id')
-                ->select('peticiones.*', 'logs_envio.fecha_llegada')
+                ->select(
+                    'peticiones.id', 'peticiones.razon', 'peticiones.tpagant', 'peticiones.pago_completo',
+                    'peticiones.reteica', 'peticiones.retefuente', 'peticiones.seguro', 'peticiones.valor_a_pagar',
+                    'logs_envio.fecha_llegada'
+                )
                 ->whereIn('peticiones.id', $ids)
                 ->get();
 
-            $idsCompleto = [];
             $idsAnticipo = [];
-            foreach ($peticiones as $p) {
+            $idsCompletoPorFecha = [];
+
+            foreach ($registros as $p) {
                 if ($p->pago_completo === 'SI') {
-                    $idsCompleto[] = $p->id;
+                    $idsCompletoPorFecha[$p->fecha_llegada ?? ''][] = $p->id;
                 } else {
                     $idsAnticipo[] = $p->id;
                 }
             }
 
-            $ahora = Carbon::now('America/Bogota');
-
-            if (! empty($idsCompleto)) {
-                DB::table('solicitudes')->whereIn('id', $idsCompleto)->update([
-                    'confirmado' => 'SI',
-                    'fecha_pago_completo' => $ahora->toDateString(),
-                ]);
-                foreach ($peticiones->whereIn('id', $idsCompleto) as $p) {
-                    DB::table('solicitudes')->where('id', $p->id)->update([
-                        'nota_pc' => 'CONTADO MASIVOS ' . ($p->fecha_llegada ?? ''),
+            DB::transaction(function () use ($idsCompletoPorFecha, $idsAnticipo, $fecha) {
+                // CONTADO: una sola actualización por fecha de llegada (la nota depende de esa fecha)
+                foreach ($idsCompletoPorFecha as $fechaLlegada => $idsGrupo) {
+                    DB::table('solicitudes')->whereIn('id', $idsGrupo)->update([
+                        'confirmado' => 'SI',
+                        'fecha_pago_completo' => $fecha,
+                        'nota_pc' => 'CONTADO MASIVOS '.$fechaLlegada,
                     ]);
                 }
-            }
 
-            if (! empty($idsAnticipo)) {
-                DB::table('solicitudes')->whereIn('id', $idsAnticipo)->update([
-                    'confirmado' => 'AC',
-                    'fecha_pago_anticipo' => $ahora->toDateString(),
-                ]);
-                foreach ($peticiones->whereIn('id', $idsAnticipo) as $p) {
-                    DB::table('solicitudes')->where('id', $p->id)->update([
-                        'nota_pa' => 'ANTICIPO MASIVOS ' . $ahora->toDateString(),
+                // ANTICIPO: una sola actualización para todos los registros
+                if (! empty($idsAnticipo)) {
+                    DB::table('solicitudes')->whereIn('id', $idsAnticipo)->update([
+                        'confirmado' => 'AC',
+                        'fecha_pago_anticipo' => $fecha,
+                        'nota_pa' => 'ANTICIPO MASIVOS '.$fecha,
                     ]);
                 }
-            }
+            });
 
-            // Dispatch SMS messages via single job with internal sleep
-            Log::info("confirmarAnticipos: IDs recibidos=" . json_encode($ids) . ", peticiones encontradas=" . $peticiones->count());
-            
+            // Los SMS se arman en memoria y se envían en lotes para no exceder el timeout del job
             $mensajes = [];
 
-            foreach ($peticiones as $p) {
+            foreach ($registros as $p) {
                 if (empty($p->tpagant)) {
                     Log::warning("confirmarAnticipos: peticion ID={$p->id} tiene tpagant vacio");
                     continue;
@@ -494,7 +508,6 @@ class SolicitudController extends Controller
                     $telefono = '57'.$telefono;
                 }
                 $telefono = str_replace('+', '', $telefono);
-                Log::info("confirmarAnticipos: peticion ID={$p->id}, telefono={$telefono}");
 
                 $val_reteica = number_format(floatval($p->reteica), 0, ',', '.');
                 $val_retefuente = number_format(floatval($p->retefuente), 0, ',', '.');
@@ -519,12 +532,12 @@ class SolicitudController extends Controller
                 $mensajes[] = ['telefono' => $telefono, 'mensaje' => $mensaje];
             }
 
-            if (! empty($mensajes)) {
-                Log::info("confirmarAnticipos: enviando " . count($mensajes) . " mensajes al job");
-                EnviarSmsPago::dispatch($mensajes, 3);
-            } else {
-                Log::warning("confirmarAnticipos: no se generaron mensajes para enviar");
+            // Lotes de 100 mensajes por job (100 x 3s = 300s, dentro del timeout de 600s)
+            foreach (array_chunk($mensajes, 100) as $lote) {
+                EnviarSmsPago::dispatch($lote, 3);
             }
+
+            Log::info('confirmarAnticipos: IDs='.count($ids).', actualizados='.$registros->count().', mensajes='.count($mensajes));
 
             return response()->json([
                 'success' => true,
@@ -1077,7 +1090,21 @@ class SolicitudController extends Controller
     {
         $ids = $request->input('ids');
 
+        // Se acepta arreglo o cadena separada por comas (evita el límite max_input_vars)
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+
         if (empty($ids) || ! is_array($ids)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Debe seleccionar al menos un registro.',
+            ]);
+        }
+
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => is_numeric($id))));
+
+        if (empty($ids)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Debe seleccionar al menos un registro.',
@@ -1182,7 +1209,21 @@ class SolicitudController extends Controller
     {
         $ids = $request->input('ids');
 
+        // Se acepta arreglo o cadena separada por comas (evita el límite max_input_vars)
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+
         if (empty($ids) || ! is_array($ids)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Debe seleccionar al menos un registro.',
+            ]);
+        }
+
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => is_numeric($id))));
+
+        if (empty($ids)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Debe seleccionar al menos un registro.',
@@ -1286,7 +1327,21 @@ class SolicitudController extends Controller
     {
         $ids = $request->input('ids');
 
+        // Se acepta arreglo o cadena separada por comas (evita el límite max_input_vars)
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+
         if (empty($ids) || ! is_array($ids)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Debe seleccionar al menos un registro.',
+            ]);
+        }
+
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => is_numeric($id))));
+
+        if (empty($ids)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Debe seleccionar al menos un registro.',
@@ -1397,7 +1452,21 @@ class SolicitudController extends Controller
     {
         $ids = $request->input('ids');
 
+        // Se acepta arreglo o cadena separada por comas (evita el límite max_input_vars)
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+
         if (empty($ids) || ! is_array($ids)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Debe seleccionar al menos un registro.',
+            ]);
+        }
+
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => is_numeric($id))));
+
+        if (empty($ids)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Debe seleccionar al menos un registro.',

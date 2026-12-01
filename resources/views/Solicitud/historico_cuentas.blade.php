@@ -342,13 +342,11 @@
                 value: '{{ csrf_token() }}'
             }));
 
-            selectedIds.forEach(function(id) {
-                form.append($('<input>', {
-                    type: 'hidden',
-                    name: 'ids[]',
-                    value: id
-                }));
-            });
+            form.append($('<input>', {
+                type: 'hidden',
+                name: 'ids',
+                value: selectedIds.join(',')
+            }));
 
             $('body').append(form);
             form.submit();

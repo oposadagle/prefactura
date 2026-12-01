@@ -45,6 +45,20 @@
     #example tbody tr:nth-of-type(even) td:nth-child(2) {
         background-color: #ffffff !important;
     }
+
+    /* Scroll horizontal visible solo en la parte superior */
+    .table-container-anticipos {
+        scrollbar-width: none;      /* Firefox */
+        -ms-overflow-style: none;   /* IE / Edge */
+    }
+    .table-container-anticipos::-webkit-scrollbar {
+        display: none;              /* Chrome / Safari / Edge */
+    }
+    .top-scrollbar-wrapper {
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+    }
 </style>
 
 <!-- Sweetalert2 -->
@@ -81,7 +95,10 @@
             </div>
 
             <div class="card-body">
-                <div class="table-responsive">
+                <div class="top-scrollbar-wrapper" style="overflow-x: auto; overflow-y: hidden; max-width: 100%;">
+                    <div class="top-scrollbar-fake" style="height: 1px;"></div>
+                </div>
+                <div class="table-responsive table-container-anticipos">
                     <table id="example" class="table table-striped mb-0">
                         <thead class="table-dark" style="font-size: 11px;">
                             <tr>
@@ -520,7 +537,7 @@ $(document).ready(function() {
                     url: '{{ route("solicitud.confirmarAnticipos") }}',
                     type: 'POST',
                     data: {
-                        ids: selectedIds,
+                        ids: selectedIds.join(','),
                         _token: '{{ csrf_token() }}'
                     },
                     success: function(response) {
@@ -573,13 +590,11 @@ $(document).ready(function() {
             'value': '{{ csrf_token() }}'
         }));
 
-        selectedIds.forEach(function(id) {
-            form.append($('<input>', {
-                'type': 'hidden',
-                'name': 'ids[]',
-                'value': id
-            }));
-        });
+        form.append($('<input>', {
+            'type': 'hidden',
+            'name': 'ids',
+            'value': selectedIds.join(',')
+        }));
 
         $('body').append(form);
         form.submit();
@@ -690,6 +705,37 @@ $(document).ready(function() {
                 tbody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error al cargar</td></tr>';
             });
     }
+</script>
+
+<script>
+    $(document).ready(function() {
+        const topScrollWrapper = document.querySelector('.top-scrollbar-wrapper');
+        const topScrollFake = document.querySelector('.top-scrollbar-fake');
+        const tableContainer = document.querySelector('.table-container-anticipos');
+
+        function syncWidth() {
+            if (tableContainer) {
+                topScrollFake.style.width = tableContainer.scrollWidth + 'px';
+            }
+        }
+
+        syncWidth();
+        window.addEventListener('resize', syncWidth);
+
+        // Sincronizar el ancho cuando DataTables redibuja
+        $('#example').on('draw.dt', syncWidth);
+
+        // Sincronizar scroll en ambos sentidos
+        topScrollWrapper.addEventListener('scroll', function() {
+            tableContainer.scrollLeft = topScrollWrapper.scrollLeft;
+        });
+
+        tableContainer.addEventListener('scroll', function() {
+            topScrollWrapper.scrollLeft = tableContainer.scrollLeft;
+        });
+
+        setTimeout(syncWidth, 500);
+    });
 </script>
 
 <x-footer />
