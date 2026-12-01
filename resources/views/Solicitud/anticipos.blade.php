@@ -74,6 +74,10 @@
                 </div>               
 
                 <div class="d-flex align-items-center">
+                    <a class="btn btn-warning py-2 mr-2" id="btnCopiarTabla" style="font-size: 12px;font-family: Titillium Web;font-weight: 700; margin-right:10px;" href="javascript:void(0);">
+                        <i class="mdi mdi-content-copy me-1"></i>
+                        COPIAR
+                    </a>
                     <a class="btn btn-dark py-2 mr-2" id="btnConfirmarBulk" style="font-size: 12px;font-family: Titillium Web;color:#FFAB00;font-weight: 700; margin-right:10px;" href="javascript:void(0);">
                         <svg class="me-1" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="16px" height="16px" viewBox="0 0 24 24" enable-background="new 0 0 24 24" xml:space="preserve" fill="#000000"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <path fill="#FAFAFA" d="M20,20H4c-1.1,0-2-0.9-2-2V6c0-1.1,0.9-2,2-2h16c1.1,0,2,0.9,2,2v12C22,19.1,21.1,20,20,20z"></path> <path id="Bottom-Bar" fill="#303F9F" d="M2,16h20v2c0,1.1-0.9,2-2,2H4c-1.1,0-2-0.9-2-2V16z"></path> <path id="Top-Bar" fill="#FFAB00" d="M4,4h16c1.1,0,2,0.9,2,2v2H2V6C2,4.9,2.9,4,4,4z"></path> <path opacity="0.12" fill="#020202" d="M20,4H4C2.9,4,2,4.9,2,6v12c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V6C22,4.9,21.1,4,20,4z M21,18c0,0.6-0.4,1-1,1H4c-0.6,0-1-0.4-1-1V6c0-0.6,0.4-1,1-1h16c0.6,0,1,0.4,1,1V18z"></path> <path fill="#303F9F" d="M15,13H9c-0.6,0-1-0.4-1-1v0c0-0.6,0.4-1,1-1h6c0.6,0,1,0.4,1,1v0C16,12.6,15.6,13,15,13z"></path> </g></svg>
                         CONFIRMAR
@@ -102,7 +106,7 @@
                     <table id="example" class="table table-striped mb-0">
                         <thead class="table-dark" style="font-size: 11px;">
                             <tr>
-                                <th class="celdas text-center" style="border: 1px solid #0c213a;">
+                                <th class="celdas text-center no-copy" style="border: 1px solid #0c213a;">
                                     <input class="form-check-input" type="checkbox" id="selectAll">
                                 </th>
                                 <th class="celdas" style="color: #FFFFFF;border: 1px solid #0c213a;">MANIFIESTO</th>
@@ -133,14 +137,14 @@
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">SEGURO</th>
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">VALOR A PAGAR</th>                               
                                 <th class="celdas" style="color: #00FF9C;border: 1px solid #0c213a;">NOVEDADES</th>
-                                <th class="celdas" style="color: #00FF9C;border: 1px solid #0c213a;">DETALLE</th>
+                                <th class="celdas no-copy" style="color: #00FF9C;border: 1px solid #0c213a;">DETALLE</th>
                                 {{-- <th class="celdas" style="color: #E4FF30;border: 1px solid #0c213a;">CONFIRMAR</th> --}}
                             </tr>
                         </thead>
                         <tbody style="font-size: 12px;font-family: Titillium Web;">
                             @foreach ($diarias as $diario)
                                 <tr style="text-align: center">
-                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                    <td class="celdas no-copy" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         <input class="form-check-input row-checkbox" type="checkbox" value="{{ $diario->id }}">
                                     </td>
                                     <td class="celdas" style="color: #000; font-weight: bold; border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ $diario->razon }}</td>
@@ -216,7 +220,7 @@
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->seguro, 0, ',', '.') }}</td>
                                     <td class="celdas fw-bold" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_a_pagar, 0, ',', '.') }}</td>
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->total_novedades, 0, ',', '.') }}</td>
-                                    <td class="celdas text-center" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                    <td class="celdas text-center no-copy" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         @if ($diario->total_novedades > 0)
                                             <button type="button" class="btn btn-sm btn-detalle-novedad"
                                                 style="background-color: #00FF9C; color: #000; font-size: 14px; width: 30px; height: 30px; padding: 0;"
@@ -600,6 +604,68 @@ $(document).ready(function() {
         form.submit();
         form.remove();
     });
+
+    // COPIAR datos de la tabla (sin encabezados ni columnas de acciones)
+    $('#btnCopiarTabla').on('click', function() {
+        var filas = [];
+
+        $('#example tbody tr').not('.child').each(function() {
+            if ($(this).find('td.dataTables_empty').length) {
+                return;
+            }
+
+            var celdas = [];
+            $(this).find('td').not('.no-copy').each(function() {
+                celdas.push($(this).text().replace(/\s+/g, ' ').trim());
+            });
+
+            if (celdas.length) {
+                filas.push(celdas.join('\t'));
+            }
+        });
+
+        if (!filas.length) {
+            Swal.fire('Atención', 'No hay datos para copiar.', 'warning');
+            return;
+        }
+
+        copiarAlPortapapeles(filas.join('\n')).then(function() {
+            Swal.fire({
+                icon: 'success',
+                title: 'Copiado',
+                text: filas.length + ' fila(s) copiada(s) al portapapeles.',
+                timer: 1500,
+                showConfirmButton: false
+            });
+        }).catch(function() {
+            Swal.fire('Error', 'No se pudo copiar al portapapeles.', 'error');
+        });
+    });
+
+    function copiarAlPortapapeles(texto) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(texto);
+        }
+
+        return new Promise(function(resolve, reject) {
+            var textarea = document.createElement('textarea');
+            textarea.value = texto;
+            textarea.style.position = 'fixed';
+            textarea.style.top = '-9999px';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+
+            try {
+                document.execCommand('copy') ? resolve() : reject(new Error('copy failed'));
+            } catch (e) {
+                reject(e);
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        });
+    }
 });
 </script>
 
