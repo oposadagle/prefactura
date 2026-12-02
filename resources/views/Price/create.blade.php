@@ -211,12 +211,10 @@ C<x-header />
                                     <select class="form-select" id="TIPO_CARROCERIA" name="tipo_carroceria" autocomplete="off"
                                         aria-label="Floating label select example">
                                         <option selected disabled>Seleccionar</option>
-                                        <option>FURGONADO</option>
-                                        <option>CARROZADO</option>
-                                        <option>PLANCHON</option>                                        
-                                        <option>PANEL</option>
-                                        <option>PORTACONTENEDOR - 20</option>
-                                        <option>PORTACONTENEDOR - 40</option>
+                                        <option>Furgonado</option>
+                                        <option>Plancha</option>
+                                        <option>Carrozado</option>
+                                        <option>Panel</option>
                                     </select>
                                     <label for="ejecutivo">Tipo de carroceria</label>
                                 </div>
@@ -227,12 +225,9 @@ C<x-header />
                                     <select class="form-select" id="RESPONSABLE" name="responsable" autocomplete="off"
                                         aria-label="Floating label select example">
                                         <option selected disabled>Seleccionar</option>
-                                        <option>MASIVOS BOGOTA</option>
-                                        <option>MASIVOS CALI</option>
-                                        <option>MASIVOS MEDELLIN</option>
-                                        <option>MASIVOS COSTA</option>
-                                        <option>OPERACIONES</option>
-                                        <option>INTERNACIONAL</option>
+                                        <option>Masivos Bogota</option>
+                                        <option>Masivos Cali</option>
+                                        <option>Masivos Barranquilla</option>
                                     </select>
                                     <label for="ejecutivo">Responsable</label>
                                 </div>
@@ -259,42 +254,43 @@ C<x-header />
                                     <select class="form-select" id="QUIEN_SOLICITA" name="quien_solicita" autocomplete="off"
                                         aria-label="Floating label select example">
                                         <option selected disabled>Seleccionar</option>
-                                        <option>ANTONIO GARCIA / BOGOTA / MASIVOS</option>
-                                        <option>ARTURO CAMPOS / BARRANQUILLA / MASIVOS</option>
-                                        <option>CRISTIAN VARGAS / BOGOTA / OPERACIONES</option>
-                                        <option>DANIEL DIMATE / BOGOTA / OPERACIONES</option>
-                                        <option>DAVID MOLINA / BOGOTA / DIRECTOR</option>
-                                        <option>DERNEY SANTANA / MEDELLIN / MASIVOS</option>
-                                        <option>DIANA QUINTERO / BOGOTA / OPERACIONES</option>
-                                        <option>ELIZABETH ARBOLEDA / BOGOTA / COMERCIAL</option>
-                                        <option>ERYKA LOPEZ / MEDELLIN / DIRECCIONAMIENTO ESTRATEGICO</option>
-                                        <option>FABIAN POSADA / BOGOTA / OPERACIONES</option>
-                                        <option>HERNAN JURI / CALI / COMERCIAL</option>
-                                        <option>JAVIER HERNANDEZ / BOGOTA / COMERCIAL</option>
-                                        <option>JESSICA MOTTA / BOGOTA / MASIVOS</option>
-                                        <option>LEIDY BAICUE / BOGOTA / COMERCIAL</option>
-                                        <option>LILIANA SANCHEZ / BOGOTA / COMERCIAL</option>
-                                        <option>LINA GIRALDO / BOGOTA / OPERACIONES</option>
-                                        <option>MAGALY GIL / BOGOTA / MASIVOS</option>
-                                        <option>MARIANA / BOGOTA / MASIVOS</option>
-                                        <option>MAICOL PALOMINO / BARRANQUILLA / MASIVOS</option>
-                                        <option>MARTHA DUARTE / BOGOTA / MASIVOS</option>
-                                        <option>MASIVOS / BOGOTA / MASIVOS</option>
-                                        <option>MAYRA MOLINA / CALI / COMERCIAL</option>
-                                        <option>MILENA BERARDINELLI / BARRANQUILLA / DIRECCIONAMIENTO ESTRATEGICO</option>
-                                        <option>OPERACIONES / BOGOTA / OPERACIONES</option>
-                                        <option>OSCAR PARDO / BOGOTA / COMERCIAL</option>
-                                        <option>PAULINA LUCERO / BOGOTA / MASIVOS</option>
-                                        <option>ROGER RODRIGUEZ / BARRANQUILLA / COMERCIAL</option>
-                                        <option>ROLANDO CRUZ / BOGOTA / OPERACIONES</option>
-                                        <option>SANDRA GUTIERREZ / BOGOTA / COMERCIAL</option>
-                                        <option>SEBASTIAN MEDINA / BOGOTA / MASIVOS</option>
-                                        <option>STEFANIA JARAMILLO / MEDELLIN / COMERCIAL</option>
-                                        <option>VIVIAN CELIS / BOGOTA / COMERCIAL</option>
-                                        <option>WILSON BERMUDEZ / CALI / COMERCIAL</option>
-                                        <option>YENIFER SÁNCHEZ / MEDELLIN / COMERCIAL</option>
-                                        <option>YONATHAN REYES / CALI / DIRECCIONAMIENTO ESTRATEGICO</option>
-                                        <option>ZULY MORENO / BOGOTA / DESPACHOS</option>
+                                        <option>Sebastian Angulo / Regional Cali</option>
+                                        <option>Derney Jesus / Regional de Medellin</option>
+                                        <option>Maicol Palomino / Regional de Barranquilla</option>
+                                        <option>Juan Medina / Regiona Bogota</option>
+                                        <option>Jessica Motta / Regional de Bogota</option>
+                                        <option>Mariana Quintero / Regional de Bogota</option>
+                                        <option>Ricardo Galan / Regional Bogota</option>
+                                        <option>Cristian Vargas / Regional Bogota</option>
+                                        <option>Fabian Posada / Regional Bogota</option>
+                                        <option>Astrid León / Regional Bogota</option>
+                                        <option>Operaciones / Regional Bogota</option>
+                                        <option>Internacional / Regional Bogota</option>
+                                        <option>Ecomerse / Regional Bogota</option>
+                                        <option>David Molina / Regional Bogota</option>
+                                        <option>Carolina Quintero / Logistica 361</option>
+                                        <option>Elizabeth Arboleda / Regional Bogota</option>
+                                        <option>Javier Hernandez / Regional Bogota</option>
+                                        <option>Leidy Bachue / Regional Bogota</option>
+                                        <option>Liliana Sanchez / Regional Bogota</option>
+                                        <option>Magaly Gil / Regional Bogota</option>
+                                        <option>Mayra Molina / Regional Cali</option>
+                                        <option>Milena / Berardinelli / Regional Barranquilla</option>
+                                        <option>Oscar Pardo / Regional Bogota</option>
+                                        <option>Rolando Cruz / Regional Bogota</option>
+                                        <option>Vivian Celis / Regional Bogota</option>
+                                        <option>Yonathan Reyes / Regional Cali</option>
+                                        <option>Andrea Cadena / Regional Bogota</option>
+                                        <option>Vanessa Segura / Regional Bogota</option>
+                                        <option>Erica Lopez / Regional Medellin</option>
+                                        <option>Stefania Jaramillo / Regiona Medellin</option>
+                                        <option>Jenifer Sanchez / Regional Medellin</option>
+                                        <option>Mariano Callejas / Regional Medellin</option>
+                                        <option>Hernan Juri / Regional Cali</option>
+                                        <option>Wilson Bermudez / Regional Cali</option>
+                                        <option>Camila de laspriella</option>
+                                        <option>Mary Luz Hernandez</option>
+                                        <option>Luiz Dias / Regional Medellin</option>
                                     </select>
                                     <label for="ejecutivo">Quien solicita</label>
                                 </div>
@@ -315,9 +311,13 @@ C<x-header />
                                 <div class="form-floating mb-3 mx-3">
                                     <select class="form-select" id="TIPO_COT" name="tipo" autocomplete="off">
                                         <option selected disabled>Seleccionar</option>
-                                        <option value="MULTIPARADA">MULTIPARADA</option>
-                                        <option value="PUNTO A PUNTO">PUNTO A PUNTO</option>
-                                        <option value="RUTA DISTRIBUCIÓN">RUTA DISTRIBUCIÓN</option>
+                                        <option>Punto a Punto</option>
+                                        <option>Multiparada Nacional</option>
+                                        <option>Ruta de Distribución</option>
+                                        <option>Dedicado - dia 9 horas</option>
+                                        <option>Importación</option>
+                                        <option>Exportación</option>
+                                        <option>Almacenes de cadena</option>
                                     </select>
                                     <label for="TIPO_COT">Tipo de cotización</label>
                                 </div>
@@ -332,7 +332,18 @@ C<x-header />
                     <div class="container">
                         <div class="row gx-1 justify-content-between">
 
-                            <div class="col-lg-6 col-md-12">
+                            <div class="col-lg-3 col-md-6">
+                                <div class="form-floating mb-3 mx-3">
+                                    <select class="form-select" id="CARGUE_DESCARGUE" name="cargue_descargue" autocomplete="off">
+                                        <option selected disabled>Seleccionar</option>
+                                        <option>Servicio Libre de cargue y descargue</option>
+                                        <option>Validar descargue con ejecutivo de cuenta</option>
+                                    </select>
+                                    <label for="CARGUE_DESCARGUE">CARGUE Y DESCARGUE</label>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-9 col-md-12">
                                 <div class="form-floating mb-3 mx-3">
                                     <input type="text" class="form-control" id="OBSERVACIONES" name="observaciones" autocomplete="off">
                                     <label for="OBSERVACIONES">Observaciones</label>                                    

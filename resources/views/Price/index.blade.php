@@ -136,6 +136,8 @@
                                 @endcan
                                 <th class="      " style="color: #00FF9C;border: 1px solid #0C213A;">NUMERO PUNTOS
                                 </th>
+                                <th class="      " style="color: #00FF9C;border: 1px solid #0C213A;">CARGUE Y DESCARGUE
+                                </th>
                                 <th class="      " style="color: #C4F4FF;border: 1px solid #0C213A;">OBSERVACIONES
                                 </th>
                                 <th class="      " style="color: #C4F4FF;border: 1px solid #0C213A;">RESPONSABLE</th>
@@ -235,12 +237,20 @@
                                         </td>
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                            {{ $diario->cargue_descargue }}
+                                        </td>
+                                        <td class="celdas"
+                                            style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ $diario->observaciones }}
                                         </td>
                                     @else
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ number_format($diario->puntos, 0, ',', '.') }}</td>
+                                        <td class="celdas"
+                                            style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                            {{ $diario->cargue_descargue }}
+                                        </td>
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ $diario->observaciones }}

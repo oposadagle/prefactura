@@ -57,6 +57,7 @@ class PriceController extends Controller
             'quien_solicita' => 'required',
             'canal' => 'required',
             'tipo' => 'required',
+            'cargue_descargue' => 'required',
             'observaciones' => 'required'
 
         ];
