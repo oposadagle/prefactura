@@ -264,16 +264,34 @@ class SolicitudController extends Controller
             [$fechaInicio, $fechaFin] = [$fechaFin, $fechaInicio];
         }
 
-        $diarias = DB::table('peticiones')
+        $buscar = trim((string) $request->input('buscar'));
+
+        $perPage = (int) $request->input('per_page', 100);
+        if (! in_array($perPage, [50, 100, 200, 500], true)) {
+            $perPage = 100;
+        }
+
+        $query = DB::table('peticiones')
             ->whereNotNull('razon')
             ->where('costo', '>', 0)
             ->whereIn('paytype', $incluidos)
             ->whereNotIn('states', $excluidos)
-            ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin])
-            ->orderBy('fecha_cargue', 'desc')
-            ->get();
+            ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin]);
 
-        $this->enriquecerAnticipos($diarias, $festivos);
+        if ($buscar !== '') {
+            $query->where('razon', 'like', '%'.$buscar.'%');
+        }
+
+        $diarias = $query->orderBy('fecha_cargue', 'desc')
+            ->paginate($perPage)
+            ->appends([
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => $fechaFin,
+                'buscar' => $buscar,
+                'per_page' => $perPage,
+            ]);
+
+        $this->enriquecerAnticipos($diarias->getCollection(), $festivos);
 
         $registroManifiestos = DB::table('manifiestos_cumplido')->where('id', 1)->first();
         $manifiestosGlobales = $registroManifiestos ? json_decode($registroManifiestos->manifiestos, true) : null;
@@ -310,7 +328,7 @@ class SolicitudController extends Controller
         $novedadesMesesDisponibles = $novedadesDates[$novedadesAnio] ?? [];
         rsort($novedadesMesesDisponibles);
 
-        return view('Solicitud.anticipo', compact('diarias', 'festivos', 'userName', 'fechaInicio', 'fechaFin', 'hayManifiestos', 'novedadesAnios', 'novedadesMesesDisponibles', 'novedadesAnio', 'novedadesMes', 'novedadesDates'));
+        return view('Solicitud.anticipo', compact('diarias', 'festivos', 'userName', 'fechaInicio', 'fechaFin', 'buscar', 'perPage', 'hayManifiestos', 'novedadesAnios', 'novedadesMesesDisponibles', 'novedadesAnio', 'novedadesMes', 'novedadesDates'));
     }
 
     private function enriquecerAnticipos($diarias, array $festivos)
@@ -1547,6 +1565,8 @@ class SolicitudController extends Controller
             [$fechaInicio, $fechaFin] = [$fechaFin, $fechaInicio];
         }
 
+        $buscar = trim((string) $request->input('buscar'));
+
         $filename = 'anticipos_'.$fechaInicio.'_'.$fechaFin.'.csv';
 
         $headers = [
@@ -1561,14 +1581,14 @@ class SolicitudController extends Controller
         $excluidos = ['Servicio cancelado'];
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
 
-        $callback = function () use ($incluidos, $excluidos, $festivos, $fechaInicio, $fechaFin) {
+        $callback = function () use ($incluidos, $excluidos, $festivos, $fechaInicio, $fechaFin, $buscar) {
             $file = fopen('php://output', 'w');
 
             // Add UTF-8 BOM for Excel compatibility (essential for Spanish characters)
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
             fputcsv($file, [
-                'MANIFIESTO', 'FECHA CARGUE', 'FACTURA', 'CONDICION DE PAGO', 'ESTADO', 'NOTAS', 'CLIENTE', 'ORIGEN', 'DESTINO', 'PLACA',
+                'ID', 'MANIFIESTO', 'FECHA CARGUE', 'FACTURA', 'CONDICION DE PAGO', 'ESTADO', 'NOTAS', 'CLIENTE', 'ORIGEN', 'DESTINO', 'PLACA',
                 'CONDUCTOR', 'PAGAR ANTICIPO A', 'CEDULA ANTICIPO', 'PAGAR SALDO A', 'CEDULA SALDO', 'PAGAR CONTADO A', 'CEDULA CONTADO',
                 'FACT ELECTRONICA', 'TIPO VEHICULO', 'PAGO COMPLETO', 'TIPO LEGALIZACION', 'CENTRO DE COSTO', 'COSTO', 'VALOR ANTICIPO', 'EXTRA',
                 'VALOR A PAGAR', 'RETEFUENTE', 'RETEICA', 'FOPAT', 'SEGURO', 'VALOR SALDO', 'OTROS', 'NOVEDADES', 'SALDO TOTAL',
@@ -1587,12 +1607,14 @@ class SolicitudController extends Controller
                 ->whereIn('paytype', $incluidos)
                 ->whereNotIn('states', $excluidos)
                 ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin])
+                ->when($buscar !== '', fn ($q) => $q->where('razon', 'like', '%'.$buscar.'%'))
                 ->orderBy('fecha_cargue', 'desc')
-                ->chunk(500, function ($records) use ($file, $festivos) {
+                ->chunk(2000, function ($records) use ($file, $festivos) {
                     $this->enriquecerAnticipos($records, $festivos);
 
                     foreach ($records as $record) {
                         fputcsv($file, [
+                            $record->id,
                             $record->razon,
                             $record->fecha_cargue,
                             $record->factura,

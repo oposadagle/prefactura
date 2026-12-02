@@ -127,6 +127,13 @@
                             style="width: 150px; font-size: 12px;" title="Fecha inicio">
                         <input type="date" name="fecha_fin" value="{{ $fechaFin }}" class="form-control me-2"
                             style="width: 150px; font-size: 12px;" title="Fecha fin">
+                        <input type="text" name="buscar" value="{{ $buscar }}" class="form-control me-2"
+                            placeholder="Buscar manifiesto" style="width: 170px; font-size: 12px;">
+                        <select name="per_page" class="form-select me-2" style="width: 115px; font-size: 12px;">
+                            @foreach ([50, 100, 200, 500] as $n)
+                                <option value="{{ $n }}" {{ $perPage == $n ? 'selected' : '' }}>{{ $n }} / pág.</option>
+                            @endforeach
+                        </select>
 
                         <!-- Botón para Filtrar Vista -->
                         <button type="submit" class="btn btn-dark me-3"
@@ -649,6 +656,10 @@
                     </table><!--end /table-->
                 </div><!--end /tableresponsive-->
 
+                <div class="d-flex justify-content-end mt-3">
+                    {{ $diarias->links('pagination::bootstrap-5') }}
+                </div>
+
             </div>
         </div>
     </div>
@@ -1108,3 +1119,17 @@
 </script>
 
 <x-footer />
+
+<script>
+    $(document).ready(function() {
+        // Con paginación del servidor no necesitamos que DataTables vuelva a paginar
+        // ni que agregue su buscador sobre la página actual.
+        if (window.jQuery && $.fn.DataTable && $.fn.DataTable.isDataTable('#example')) {
+            try {
+                $('#example').DataTable().destroy();
+            } catch (e) {
+                console.warn('No se pudo desactivar DataTables en esta vista', e);
+            }
+        }
+    });
+</script>
