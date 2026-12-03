@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Auth;
 
 class VehiculoController extends Controller
 {
+    private function esEdicionLimitada(): bool
+    {
+        return auth()->check() && auth()->user()->hasRole('Vehiculos edicion limitada');
+    }
+
     public function index()
     {
         $vehiculos = DB::table('vehiculares')->orderBy('placa')->get();
@@ -28,8 +33,9 @@ class VehiculoController extends Controller
             $vehiculo->fecha_calculada = $fechaMayor ? $fechaMayor->addYear()->format('Y-m-d') : null;
         }
         $soloLectura = auth()->user()->hasRole('Control trafico');
+        $edicionLimitada = $this->esEdicionLimitada();
 
-        return view('Vehiculo.index', compact('vehiculos', 'soloLectura'));
+        return view('Vehiculo.index', compact('vehiculos', 'soloLectura', 'edicionLimitada'));
     }
 
     public function vehicular()
@@ -61,6 +67,10 @@ class VehiculoController extends Controller
 
     public function toggleCreado($id)
     {
+        if ($this->esEdicionLimitada()) {
+            abort(403);
+        }
+
         $vehiculo = DB::table('vehiculos')->where('id', $id)->first();
         if ($vehiculo) {
             DB::table('vehiculos')->where('id', $id)->update(['creado' => true]);
@@ -71,12 +81,20 @@ class VehiculoController extends Controller
 
     public function create()
     {
+        if ($this->esEdicionLimitada()) {
+            abort(403);
+        }
+
         $tipos = DB::table('tipo_vehiculos')->get();
         return view('Vehiculo.create', compact('tipos'));
     }
 
     public function store(Request $request)
     {
+        if ($this->esEdicionLimitada()) {
+            abort(403);
+        }
+
         //dd($request->all());
         $fields = [
             'placa' => 'required',
@@ -205,17 +223,37 @@ class VehiculoController extends Controller
     {
         $datos = DB::table('vehiculos')->where('id', $id)->first();
         $tipos = DB::table('tipo_vehiculos')->get();
-        return view('Vehiculo.edit', compact('tipos', 'datos'));
+        $edicionLimitada = $this->esEdicionLimitada();
+
+        return view('Vehiculo.edit', compact('tipos', 'datos', 'edicionLimitada'));
     }
 
     public function edit2($id)
     {
+        if ($this->esEdicionLimitada()) {
+            abort(403);
+        }
+
         $datos = DB::table('vehiculares')->where('id', $id)->first();
         return view('Vehiculo.edit2', compact('datos'));
     }
 
     public function update(Request $request, $id)
     {
+        if ($this->esEdicionLimitada()) {
+            $this->validate($request, [
+                'facele' => 'required|in:SI,NO',
+                'ica' => 'required|in:SI,NO',
+            ]);
+
+            DB::table('vehiculos')->where('id', '=', $id)->update([
+                'facele' => $request->facele,
+                'ica' => $request->ica,
+            ]);
+
+            return back()->with('success', 'Vehículo actualizado correctamente');
+        }
+
         $fields = [
             'ano_fabricacion' => ['digits:4', 'gte:1900'],
             'cedula_conductor' => 'numeric',
@@ -281,6 +319,10 @@ class VehiculoController extends Controller
 
     public function update2(Request $request, $id)
     {
+        if ($this->esEdicionLimitada()) {
+            abort(403);
+        }
+
         $fields = [
             'requisitos' => 'required',
             'estudio_seguridad' => 'required',
@@ -305,6 +347,10 @@ class VehiculoController extends Controller
 
     public function destroy($id)
     {
+        if ($this->esEdicionLimitada()) {
+            abort(403);
+        }
+
         $event = DB::table('vehiculos')->where('id', $id)->first();
         if ($event) {
             DB::table('vehiculos')->where('id', $id)->delete();

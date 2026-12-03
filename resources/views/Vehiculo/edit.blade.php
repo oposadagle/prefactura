@@ -182,9 +182,8 @@
                             <div class="form-floating mb-3">
                                 <select class="form-select" id="facele" name="facele" autocomplete="off"
                                     aria-label="Floating label select example">
-                                    <option selected disabled>{{ $datos->facele }}</option>
-                                    <option>SI</option>
-                                    <option>NO</option>
+                                    <option value="SI" {{ old('facele', $datos->facele) == 'SI' ? 'selected' : '' }}>SI</option>
+                                    <option value="NO" {{ old('facele', $datos->facele) == 'NO' ? 'selected' : '' }}>NO</option>
                                 </select>
                                 <label style="font-size: 11px;">Factura electrónica</label>
                             </div>
@@ -535,7 +534,6 @@
                                 <div class="form-floating mb-3">
                                     <select class="form-select @error('ica') is-invalid @enderror" id="ica" name="ica"
                                         autocomplete="off" aria-label="Floating label select example">
-                                        <option selected disabled>{{ $datos->ica }}</option>
                                         <option value="SI" {{ old('ica', $datos->ica) == 'SI' ? 'selected' : '' }}>SI
                                         </option>
                                         <option value="NO" {{ old('ica', $datos->ica) == 'NO' ? 'selected' : '' }}>NO
@@ -805,6 +803,31 @@
             confirmButtonText: "Aceptar"
         });
     </script>
+@endif
+
+@if ($edicionLimitada ?? false)
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var facele = document.getElementById('facele');
+        var form = facele ? facele.closest('form') : null;
+
+        if (!form) {
+            return;
+        }
+
+        form.querySelectorAll('input, select, textarea').forEach(function(el) {
+            if (el.type === 'hidden') {
+                return;
+            }
+
+            if (el.id === 'facele' || el.id === 'ica') {
+                return;
+            }
+
+            el.disabled = true;
+        });
+    });
+</script>
 @endif
 
 <x-footer />

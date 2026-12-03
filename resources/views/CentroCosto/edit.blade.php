@@ -88,7 +88,21 @@
                             <!-- Centro Costo -->
                             <div class="col-lg-3 col-md-6">
                                 <div class="form-floating mb-3">
-                                    <input type="text" class="form-control @error('centro_costo') is-invalid @enderror" id="centro_costo" name="centro_costo" value="{{ old('centro_costo') ?? $centro->centro_costo }}" placeholder="Centro de Costo" style="text-transform: uppercase;" required autocomplete="off">
+                                    @php
+                                        $opcionesCentroCosto = ['CAL-06', 'BAR-06', 'BOG-06', 'MED-06'];
+                                        $valorCentroCosto = old('centro_costo', $centro->centro_costo);
+                                        if ($valorCentroCosto && !in_array($valorCentroCosto, $opcionesCentroCosto)) {
+                                            $opcionesCentroCosto[] = $valorCentroCosto;
+                                        }
+                                    @endphp
+                                    <select class="form-select @error('centro_costo') is-invalid @enderror" id="centro_costo" name="centro_costo" required autocomplete="off">
+                                        @if (!$valorCentroCosto)
+                                            <option selected disabled value="">Seleccionar</option>
+                                        @endif
+                                        @foreach ($opcionesCentroCosto as $opcionCentroCosto)
+                                            <option value="{{ $opcionCentroCosto }}" {{ $valorCentroCosto == $opcionCentroCosto ? 'selected' : '' }}>{{ $opcionCentroCosto }}</option>
+                                        @endforeach
+                                    </select>
                                     <label for="centro_costo">Centro de Costo</label>
                                 </div>
                             </div>
