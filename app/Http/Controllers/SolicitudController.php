@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\EnviarSmsAnticipos;
 use App\Jobs\EnviarSmsPago;
 use App\Services\InfobipSmsService;
 use App\Exports\CuentasHistoricoExport;
@@ -471,14 +472,11 @@ class SolicitudController extends Controller
             $ahora = Carbon::now('America/Bogota');
             $fecha = $ahora->toDateString();
 
-            $registros = DB::table('peticiones')
-                ->leftJoin(DB::raw("(SELECT solicitud_id, MIN(created_at)::date as fecha_llegada FROM solicitudes_logs WHERE campo = 'enviado' GROUP BY solicitud_id) as logs_envio"), 'peticiones.id', '=', 'logs_envio.solicitud_id')
-                ->select(
-                    'peticiones.id', 'peticiones.razon', 'peticiones.tpagant', 'peticiones.pago_completo',
-                    'peticiones.reteica', 'peticiones.retefuente', 'peticiones.seguro', 'peticiones.valor_a_pagar',
-                    'logs_envio.fecha_llegada'
-                )
-                ->whereIn('peticiones.id', $ids)
+            // Datos mínimos desde solicitudes + log de llegada (evita la vista peticiones)
+            $registros = DB::table('solicitudes as s')
+                ->leftJoin(DB::raw("(SELECT solicitud_id, MIN(created_at)::date as fecha_llegada FROM solicitudes_logs WHERE campo = 'enviado' GROUP BY solicitud_id) as logs_envio"), 's.id', '=', 'logs_envio.solicitud_id')
+                ->whereIn('s.id', $ids)
+                ->select('s.id', 's.pago_completo', 'logs_envio.fecha_llegada')
                 ->get();
 
             $idsAnticipo = [];
@@ -512,50 +510,14 @@ class SolicitudController extends Controller
                 }
             });
 
-            // Los SMS se arman en memoria y se envían en lotes para no exceder el timeout del job
-            $mensajes = [];
-
-            foreach ($registros as $p) {
-                if (empty($p->tpagant)) {
-                    Log::warning("confirmarAnticipos: peticion ID={$p->id} tiene tpagant vacio");
-                    continue;
-                }
-
-                $telefono = trim($p->tpagant);
-                if (substr($telefono, 0, 1) !== '+' && strlen($telefono) == 10) {
-                    $telefono = '57'.$telefono;
-                }
-                $telefono = str_replace('+', '', $telefono);
-
-                $val_reteica = number_format(floatval($p->reteica), 0, ',', '.');
-                $val_retefuente = number_format(floatval($p->retefuente), 0, ',', '.');
-                $val_seguro = number_format(floatval($p->seguro), 0, ',', '.');
-                $val_pagar = number_format(floatval($p->valor_a_pagar), 0, ',', '.');
-
-                if ($p->pago_completo === 'SI') {
-                    $mensaje = "Estimado proveedor, GLE Colombia SAS informa que inicio un proceso de pago por concepto del anticipo correspondiente al manifiesto: {$p->razon}\n\n".
-                               "RESUMEN\n".
-                               "reteica: {$val_reteica}\n".
-                               "retefuente: {$val_retefuente}\n".
-                               "seguro: {$val_seguro}\n".
-                               "valor pagado: {$val_pagar}\n\n".
-                               '...no responder este mensaje...';
-                } else {
-                    $mensaje = "Estimado proveedor, GLE Colombia SAS informa que inicio un proceso de pago por concepto del anticipo correspondiente al manifiesto: {$p->razon}\n\n".
-                               "RESUMEN\n".
-                               "valor pagado: {$val_pagar}\n\n".
-                               '...no responder este mensaje...';
-                }
-
-                $mensajes[] = ['telefono' => $telefono, 'mensaje' => $mensaje];
+            // El SMS se procesa en segundo plano para no bloquear la confirmación.
+            if (config('queue.default') === 'sync') {
+                EnviarSmsAnticipos::dispatchAfterResponse($ids);
+            } else {
+                EnviarSmsAnticipos::dispatch($ids);
             }
 
-            // Lotes de 100 mensajes por job (100 x 3s = 300s, dentro del timeout de 600s)
-            foreach (array_chunk($mensajes, 100) as $lote) {
-                EnviarSmsPago::dispatch($lote, 3);
-            }
-
-            Log::info('confirmarAnticipos: IDs='.count($ids).', actualizados='.$registros->count().', mensajes='.count($mensajes));
+            Log::info('confirmarAnticipos: IDs='.count($ids).', actualizados='.$registros->count());
 
             return response()->json([
                 'success' => true,

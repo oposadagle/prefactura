@@ -558,9 +558,15 @@ $(document).ready(function() {
                             Swal.fire('Error', response.message || 'Error desconocido', 'error');
                         }
                     },
-                    error: function(jqXHR, textStatus, errorThrown) {
+                    error: function(jqXHR) {
                         $('#btnConfirmarBulk').removeClass('disabled').html('<i class="ti ti-check me-2"></i> CONFIRMAR');
-                        Swal.fire('Error', 'Hubo un problema de conexión al procesar los confirmados.', 'error');
+                        var mensaje = 'Hubo un problema de conexión al procesar los confirmados.';
+                        if (jqXHR.responseJSON && jqXHR.responseJSON.message) {
+                            mensaje = jqXHR.responseJSON.message;
+                        } else if (jqXHR.status === 419) {
+                            mensaje = 'La sesión expiró. Recarga la página e intenta de nuevo.';
+                        }
+                        Swal.fire('Error', mensaje, 'error');
                     }
                 });
             }
