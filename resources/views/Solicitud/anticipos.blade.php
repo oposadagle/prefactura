@@ -54,10 +54,23 @@
     .table-container-anticipos::-webkit-scrollbar {
         display: none;              /* Chrome / Safari / Edge */
     }
+    .sticky-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+        background-color: #fff;
+        border-bottom: 1px solid #e3ebf6;
+    }
     .top-scrollbar-wrapper {
+        background-color: #fff;
         overflow-x: auto;
         overflow-y: hidden;
         max-width: 100%;
+    }
+    /* Se ocultan los controles nativos de DataTables; se usan los de la barra fija */
+    .table-container-anticipos .dataTables_filter,
+    .table-container-anticipos .dataTables_length {
+        display: none !important;
     }
 </style>
 
@@ -67,6 +80,7 @@
 <div class="row">
     <div class="col-sm-12">
         <div class="card">
+            <div class="sticky-toolbar">
             <div class="card-header d-flex justify-content-between align-items-center m-2">
                 <div class="d-flex">
                     <svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" xml:space="preserve" width="28px" height="28px" fill="#000000"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <path style="fill:#999999;" d="M108.967,329.31v132.167c0,0,60.479-31.68,90.72-16.479c30.24,15.2,113.447,37.12,163.367,32.96 c49.92-4.16,130.087-70.239,145.287-92.159c15.2-22.08-19.68-24.8-54.4-6.88c-34.72,17.92-146.727,53.6-199.686,0 c0,0,122.567,11.04,127.047,0c4.48-11.04-13.6-28.96-108.967-49.6C176.967,308.679,108.967,329.31,108.967,329.31z"></path> <rect y="329.311" style="fill:#231F20;" width="72.639" height="148.646"></rect> <path style="fill:#E21B1B;" d="M308.846,293.542V262.71c-18.075-0.205-35.799-5.019-51.496-13.984l8.583-29.872 c15.033,8.901,32.131,13.722,49.6,13.984c20,0,33.696-9.856,33.696-25.112c0-14.304-11.128-23.52-34.648-32.112 c-33.375-12.08-54.991-27.336-54.991-56.896c0-27.336,19.072-48.32,51.2-54.04V33.527h26.008v29.6 c15.222,0.165,30.213,3.75,43.864,10.488l-8.583,29.248c-13.331-6.998-28.143-10.707-43.2-10.816 c-22.248,0-30.191,11.448-30.191,22.248c0,13.04,11.44,20.344,38.464,31.16c35.6,13.352,51.496,30.512,51.496,58.808 c0,27.015-18.752,50.856-53.719,56.575v32.744L308.846,293.542z"></path> <g> <rect x="72.639" y="119.905" style="fill:#999999;" width="158.419" height="15.999"></rect> <rect x="129.1" y="179.26" style="fill:#999999;" width="101.963" height="15.999"></rect> </g> </g></svg>
@@ -98,10 +112,24 @@
                 </div>
             </div>
 
-            <div class="card-body">
+                <div class="toolbar-filters d-flex flex-wrap align-items-center px-3 pb-2" style="gap: 8px;">
+                    <input type="text" id="buscarAnticipos" class="form-control form-control-sm"
+                        placeholder="Buscar en la tabla" style="width: 220px; font-size: 12px;">
+                    <select id="perPageAnticipos" class="form-select form-select-sm" style="width: 140px; font-size: 12px;">
+                        <option value="10">10 por página</option>
+                        <option value="25">25 por página</option>
+                        <option value="50">50 por página</option>
+                        <option value="100">100 por página</option>
+                        <option value="-1">Todos</option>
+                    </select>
+                </div>
+
                 <div class="top-scrollbar-wrapper" style="overflow-x: auto; overflow-y: hidden; max-width: 100%;">
                     <div class="top-scrollbar-fake" style="height: 1px;"></div>
                 </div>
+            </div><!-- end sticky-toolbar -->
+
+            <div class="card-body">
                 <div class="table-responsive table-container-anticipos">
                     <table id="example" class="table table-striped mb-0">
                         <thead class="table-dark" style="font-size: 11px;">
@@ -811,3 +839,21 @@ $(document).ready(function() {
 </script>
 
 <x-footer />
+
+<script>
+    $(document).ready(function() {
+        if (!window.jQuery || !$.fn.DataTable || !$.fn.DataTable.isDataTable('#example')) {
+            return;
+        }
+
+        var table = $('#example').DataTable();
+
+        $('#buscarAnticipos').on('keyup change', function() {
+            table.search(this.value).draw();
+        });
+
+        $('#perPageAnticipos').on('change', function() {
+            table.page.len(parseInt(this.value, 10)).draw();
+        });
+    });
+</script>
