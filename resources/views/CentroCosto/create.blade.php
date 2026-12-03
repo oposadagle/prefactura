@@ -66,28 +66,40 @@
                     @csrf
                     
                     <div class="container">
-                        <div class="row gx-1 justify-content-between py-4">
+                        <div class="row gx-1 py-4">
                             
-                            <!-- NIT -->
-                            <div class="col-lg-3 col-md-6">
-                                <div class="form-floating mb-3">
-                                    <input type="text" class="form-control @error('nit') is-invalid @enderror" id="nit" name="nit" value="{{ old('nit') }}" placeholder="NIT" required autocomplete="off">
-                                    <label for="nit">NIT</label>
-                                </div>
-                            </div>
-
                             <!-- Cliente -->
-                            <div class="col-lg-6 col-md-12">
+                            <div class="col-lg-4 col-md-6">
                                 <div class="form-floating mb-3">
-                                    <input type="text" class="form-control @error('cliente') is-invalid @enderror" id="cliente" name="cliente" value="{{ old('cliente') }}" placeholder="Cliente" style="text-transform: uppercase;" required autocomplete="off">
+                                    <select class="form-select @error('cliente') is-invalid @enderror" id="cliente" name="cliente" required autocomplete="off">
+                                        <option selected disabled value="">Seleccionar</option>
+                                        @foreach ($clientes as $cliente)
+                                            <option value="{{ $cliente->nombre }}" data-nit="{{ $cliente->nit }}" {{ old('cliente') == $cliente->nombre ? 'selected' : '' }}>
+                                                {{ $cliente->nombre }}
+                                            </option>
+                                        @endforeach
+                                    </select>
                                     <label for="cliente">Cliente</label>
                                 </div>
                             </div>
 
-                            <!-- Centro Costo -->
-                            <div class="col-lg-3 col-md-6">
+                            <!-- NIT -->
+                            <div class="col-lg-4 col-md-6">
                                 <div class="form-floating mb-3">
-                                    <input type="text" class="form-control @error('centro_costo') is-invalid @enderror" id="centro_costo" name="centro_costo" value="{{ old('centro_costo') }}" placeholder="Centro de Costo" style="text-transform: uppercase;" required autocomplete="off">
+                                    <input type="text" class="form-control @error('nit') is-invalid @enderror" id="nit" name="nit" value="{{ old('nit') }}" placeholder="NIT" required readonly>
+                                    <label for="nit">NIT</label>
+                                </div>
+                            </div>
+
+                            <!-- Centro Costo -->
+                            <div class="col-lg-4 col-md-6">
+                                <div class="form-floating mb-3">
+                                    <select class="form-select @error('centro_costo') is-invalid @enderror" id="centro_costo" name="centro_costo" required autocomplete="off">
+                                        <option selected disabled value="">Seleccionar</option>
+                                        @foreach (['CAL-06', 'BAR-06', 'BOG-06', 'MED-06'] as $centroCostoOpcion)
+                                            <option value="{{ $centroCostoOpcion }}" {{ old('centro_costo') == $centroCostoOpcion ? 'selected' : '' }}>{{ $centroCostoOpcion }}</option>
+                                        @endforeach
+                                    </select>
                                     <label for="centro_costo">Centro de Costo</label>
                                 </div>
                             </div>
@@ -96,10 +108,10 @@
                     </div>
                     
                     <div class="container">
-                        <div class="row gx-1 justify-content-between">
+                        <div class="row gx-1">
                             
                             <!-- Día Cierre -->
-                            <div class="col-lg-3 col-md-6">
+                            <div class="col-lg-4 col-md-6">
                                 <div class="form-floating mb-3">
                                     <input type="number" min="0" max="31" class="form-control @error('dia_cierre') is-invalid @enderror" id="dia_cierre" name="dia_cierre" value="{{ old('dia_cierre') }}" placeholder="Día Cierre" required autocomplete="off">
                                     <label for="dia_cierre">Día de Cierre (0-31)</label>
@@ -134,6 +146,21 @@
                         </div>
                     </div>
                 </form>
+
+                <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        var clienteSelect = document.getElementById('cliente');
+                        var nitInput = document.getElementById('nit');
+
+                        function actualizarNit() {
+                            var option = clienteSelect.options[clienteSelect.selectedIndex];
+                            nitInput.value = option ? (option.dataset.nit || '') : '';
+                        }
+
+                        clienteSelect.addEventListener('change', actualizarNit);
+                        actualizarNit();
+                    });
+                </script>
             </div>
         </div>
     </div>

@@ -17,7 +17,8 @@ class CentroCostoController extends Controller
 
     public function create()
     {
-        return view('CentroCosto.create');
+        $clientes = DB::table('clientesa')->select('nombre', 'nit')->orderBy('nombre')->get();
+        return view('CentroCosto.create', compact('clientes'));
     }
 
     public function store(Request $request)
@@ -25,7 +26,7 @@ class CentroCostoController extends Controller
         $fields = [
             'nit' => 'required|string|max:30',
             'cliente' => 'required|string|max:100',
-            'centro_costo' => 'required|string|max:20',
+            'centro_costo' => 'required|string|max:20|in:CAL-06,BAR-06,BOG-06,MED-06',
             'dia_cierre' => 'required|integer|between:0,31',
             'frecuencia' => 'required|string|max:30',
         ];
@@ -34,6 +35,7 @@ class CentroCostoController extends Controller
             'nit.required' => 'El NIT es obligatorio.',
             'cliente.required' => 'El cliente es obligatorio.',
             'centro_costo.required' => 'El centro de costo es obligatorio.',
+            'centro_costo.in' => 'El centro de costo debe ser CAL-06, BAR-06, BOG-06 o MED-06.',
             'dia_cierre.required' => 'El día de cierre es obligatorio.',
             'dia_cierre.between' => 'El día de cierre debe estar entre 0 y 31.',
             'frecuencia.required' => 'La frecuencia es obligatoria.',

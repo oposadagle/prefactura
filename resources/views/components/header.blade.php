@@ -284,6 +284,8 @@
                                                     <li>
                                                         <a href="{{ route('banco.index') }}">Bancos</a>
                                                     </li>
+                                                    @endcan
+                                                    @can('centros.costo')
                                                     <li>
                                                         <a href="{{ route('centro-costo.index') }}">Centros de costo</a>
                                                     </li>
