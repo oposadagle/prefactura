@@ -67,10 +67,6 @@ class VehiculoController extends Controller
 
     public function toggleCreado($id)
     {
-        if ($this->esEdicionLimitada()) {
-            abort(403);
-        }
-
         $vehiculo = DB::table('vehiculos')->where('id', $id)->first();
         if ($vehiculo) {
             DB::table('vehiculos')->where('id', $id)->update(['creado' => true]);
