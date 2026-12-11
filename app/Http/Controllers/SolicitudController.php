@@ -1550,19 +1550,19 @@ class SolicitudController extends Controller
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
             fputcsv($file, [
-                'ID', 'MANIFIESTO', 'FECHA CARGUE', 'FACTURA', 'CONDICION DE PAGO', 'ESTADO', 'NOTAS', 'CLIENTE', 'ORIGEN', 'DESTINO', 'PLACA',
-                'CONDUCTOR', 'PAGAR ANTICIPO A', 'CEDULA ANTICIPO', 'PAGAR SALDO A', 'CEDULA SALDO', 'PAGAR CONTADO A', 'CEDULA CONTADO',
-                'FACT ELECTRONICA', 'TIPO VEHICULO', 'PAGO COMPLETO', 'TIPO LEGALIZACION', 'CENTRO DE COSTO', 'COSTO', 'VALOR ANTICIPO', 'EXTRA',
-                'VALOR A PAGAR', 'RETEFUENTE', 'RETEICA', 'FOPAT', 'SEGURO', 'VALOR SALDO', 'OTROS', 'NOVEDADES', 'SALDO TOTAL',
-                'ESTADO ANTICIPO', 'ESTADO SALDO', 'RECIBIDO CUMPLIDO', 'TIPO PAGO', 'FECHA ENVIO CUMPLIDO', 'FECHA TENTATIVA', 'NOTAS DEDUCCIONES',
+                'ID', 'FECHA CARGUE', 'FACTURA', 'MANIFIESTO', 'MEDIO DE PAGO', 'ESTADO', 'CLIENTE', 'ORIGEN', 'DESTINO', 'PLACA',
+                'CONDUCTOR', 'PAGAR_ANTICIPO_A', 'CEDULA_ANTICIPO', 'PAGAR_SALDO_A', 'CEDULA_SALDO', 'PAGAR_CONTADO_A', 'CEDULA_CONTADO',
+                'FACT ELECTRONICA', 'TIPO VEHICULO', 'COSTO', 'EXTRA', 'PAGO COMPLETO', 'VALOR A PAGAR', 'RETEFUENTE', 'RETEICA', 'SEGURO',
+                'ANTICIPO', 'ESTADO ANTICIPO', 'VALOR SALDO', 'OTRAS DEDUCCIONES', 'SALDO TOTAL', 'ESTADO SALDO', 'RECIBIDO CUMPLIDO',
+                'TIPO PAGO', 'FECHA ENVIO CUMPLIDO', 'FECHA TENTATIVA', 'ENVIADO', 'NOTAS DEDUCCIONES',
             ], ';');
 
             DB::table('peticiones')
                 ->select(
-                    'id', 'razon', 'fecha_cargue', 'factura', 'paytype', 'state', 'antnote', 'cliente', 'origen', 'destino', 'placa', 'conductor',
-                    'pagant', 'cpagant', 'pagsal', 'cpagsal', 'pagcon', 'cpagcon', 'facele', 'tipo_vehiculo', 'pago_completo',
-                    'tipo_legalizacion', 'centro_costo', 'costo', 'anticipo', 'costo_tiposerv', 'valor_a_pagar', 'retefuente', 'reteica', 'fopat', 'seguro',
-                    'valor_saldo', 'deducciones', 'estado_anticipo', 'pagado', 'recibido_cumplido', 'tipo_pago', 'fenv_cumplido', 'notasded'
+                    'id', 'fecha_cargue', 'factura', 'razon', 'paytype', 'state', 'cliente', 'origen', 'destino', 'placa', 'conductor',
+                    'pagant', 'cpagant', 'pagsal', 'cpagsal', 'pagcon', 'cpagcon', 'facele', 'tipo_vehiculo', 'costo', 'costo_tiposerv',
+                    'pago_completo', 'valor_a_pagar', 'retefuente', 'reteica', 'seguro', 'anticipo', 'estado_anticipo', 'valor_saldo',
+                    'deducciones', 'saldo_total', 'estado_saldo', 'recibido_cumplido', 'tipo_pago', 'fecha_envio', 'fenv_cumplido', 'enviado', 'notasded'
                 )
                 ->whereNotNull('razon')
                 ->where('costo', '>', 0)
@@ -1572,17 +1572,14 @@ class SolicitudController extends Controller
                 ->when($buscar !== '', fn ($q) => $q->where('razon', 'like', '%'.$buscar.'%'))
                 ->orderBy('fecha_cargue', 'desc')
                 ->chunk(2000, function ($records) use ($file, $festivos) {
-                    $this->enriquecerAnticipos($records, $festivos);
-
                     foreach ($records as $record) {
                         fputcsv($file, [
                             $record->id,
-                            $record->razon,
                             $record->fecha_cargue,
                             $record->factura,
+                            $record->razon,
                             $record->paytype,
                             $record->state,
-                            $record->antnote,
                             $record->cliente,
                             $record->origen,
                             $record->destino,
@@ -1596,27 +1593,24 @@ class SolicitudController extends Controller
                             $record->cpagcon,
                             $record->facele,
                             $record->tipo_vehiculo,
-                            $record->pago_completo,
-                            $record->tipo_legalizacion,
-                            $record->centro_costo,
                             $record->costo,
-                            $record->anticipo,
                             $record->costo_tiposerv,
+                            $record->pago_completo,
                             $record->valor_a_pagar,
                             $record->retefuente,
                             $record->reteica,
-                            $record->fopat,
                             $record->seguro,
+                            $record->anticipo,
+                            $record->estado_anticipo,
                             $record->valor_saldo,
                             $record->deducciones,
-                            $record->total_novedades,
                             $record->saldo_total,
-                            $record->estado_anticipo,
-                            $record->pagado ? 'PAGADO' : 'PENDIENTE POR PAGAR',
+                            $record->estado_saldo,
                             $record->recibido_cumplido,
                             $record->tipo_pago,
                             $record->fenv_cumplido,
-                            $record->fecha_tentativa,
+                            $this->calcularFechaTentativa($record->fenv_cumplido, 9, $festivos),
+                            $record->enviado,
                             $record->notasded,
                         ], ';');
                     }
