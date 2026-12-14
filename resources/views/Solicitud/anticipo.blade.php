@@ -37,6 +37,12 @@
     #example tbody tr:nth-of-type(even) td:nth-child(1) {
         background-color: #ffffff !important;
     }
+
+    /* Fila rosada cuando FACT ELECTRONICA = SI */
+    #example tbody tr.fact-electronica-si > td,
+    #example tbody tr.fact-electronica-si > td:nth-child(1) {
+        background-color: #FFC0CB !important;
+    }
 </style>
 
 <!-- Sweetalert2 -->
@@ -286,7 +292,7 @@
                         </thead>
                         <tbody style="font-size: 12px;font-family: Titillium Web;">
                             @foreach ($diarias as $diario)
-                                <tr style="text-align: center">
+                                <tr style="text-align: center" class="{{ $diario->facele == 'SI' ? 'fact-electronica-si' : '' }}">
                                     <td class="celdas fw-bold"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;color: #021526;">
                                         {{ $diario->razon }}</td>
