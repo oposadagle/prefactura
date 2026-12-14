@@ -134,14 +134,11 @@ C<x-header />
                                     <select class="form-select" id="tipo_trayecto" name="trayecto" autocomplete="off"
                                         aria-label="Floating label select example">
                                         <option selected disabled>Seleccionar</option>
-                                        <option>URBANO</option>
-                                        <option>MUNICIPAL</option>
-                                        <option>NACIONAL</option>                                        
-                                        <option>TRAYECTO ESPECIAL</option>
-                                        <option>IMPORTACION</option>
-                                        <option>EXPORTACION</option>
-                                        <option>VIAJE REDONDO</option>
-                                        <option>RUTA LOGICA</option>
+                                        <option>Urbano</option>
+                                        <option>Intermunicipal</option>
+                                        <option>Nacional</option>
+                                        <option>Trayecto Especial</option>
+                                        <option>Viaje Redondo</option>
                                     </select>
                                     <label for="ejecutivo">Tipo de trayecto</label>
                                 </div>
@@ -152,19 +149,15 @@ C<x-header />
                                     <select class="form-select" id="TIPO_VEHICULO" name="tipo_vehiculo" autocomplete="off"
                                         aria-label="Floating label select example">
                                         <option selected disabled>Seleccionar</option>
-                                        <option value="VAN 300">VAN 300</option>
-                                        <option value="NHR">NHR</option>
-                                        <option value="TURBO">TURBO</option>
-                                        <option value="TBS PBV 8,000 A 9,000">TBS PBV 8,000 A 9,000</option>
-                                        <option value="TBS PBV 9,000 A 10,500">TBS PBV 9,000 A 10,500</option>
-                                        <option value="SENCILLO PBV Mas de 10,500kg">SENCILLO PBV Mas de 10,500kg</option>
-                                        <option value="TRACTOCAMIÓN 2S2 10 TN">TRACTOCAMIÓN 2S2 10 TN</option>
-                                        <option value="TRACTOCAMIÓN 2S2 11 A 15 TN">TRACTOCAMIÓN 2S2 11 A 15 TN</option>
-                                        <option value="TRACTOCAMIÓN 2S2 11 A 17 TN">TRACTOCAMIÓN 2S2 11 A 17 TN</option>
-                                        <option value="TRACTOCAMIÓN 2S3 EJE 19 A 21 TN">TRACTOCAMIÓN 2S3 EJE 19 A 21 TN</option>
-                                        <option value="TRACTOCAMIÓN 2S3 EJE 19 A 25 TN">TRACTOCAMIÓN 2S3 EJE 19 A 25 TN</option>
-                                        <option value="TRACTOMULA TRES EJES 26 a 30 TN">TRACTOMULA TRES EJES 26 a 30 TN</option>
-                                        <option value="TRACTOMULA TRES EJES 27 a 33 TN">TRACTOMULA TRES EJES 27 a 33 TN</option>
+                                        <option value="Carry">Carry</option>
+                                        <option value="Nhr">Nhr</option>
+                                        <option value="Turbo">Turbo</option>
+                                        <option value="Turbo Sencillo (C2) &gt;=2022">Turbo Sencillo (C2) &gt;=2022</option>
+                                        <option value="Turbo Sencillo (C2) &lt;=2021">Turbo Sencillo (C2) &lt;=2021</option>
+                                        <option value="Sencillo (C2)">Sencillo (C2)</option>
+                                        <option value="Minimula / Patineta (2S2)">Minimula / Patineta (2S2)</option>
+                                        <option value="Minimula / Poderosa (3S2)">Minimula / Poderosa (3S2)</option>
+                                        <option value="Tractomula (3S3)">Tractomula (3S3)</option>
                                     </select>
                                     <label for="ejecutivo">Tipo de vehiculo</label>
                                 </div>
@@ -496,19 +489,15 @@ C<x-header />
         }
 
         const capacidadMap = {
-            'VAN 300': 600,
-            'NHR': 2500,
-            'TURBO': 4500,
-            'TBS PBV 8,000 A 9,000': 5000,
-            'TBS PBV 9,000 A 10,500': 6500,
-            'SENCILLO PBV Mas de 10,500kg': 9000,
-            'TRACTOCAMIÓN 2S2 10 TN': 10000,
-            'TRACTOCAMIÓN 2S2 11 A 15 TN': 15000,
-            'TRACTOCAMIÓN 2S2 11 A 17 TN': 17000,
-            'TRACTOCAMIÓN 2S3 EJE 19 A 21 TN': 21000,
-            'TRACTOCAMIÓN 2S3 EJE 19 A 25 TN': 25000,
-            'TRACTOMULA TRES EJES 26 a 30 TN': 30000,
-            'TRACTOMULA TRES EJES 27 a 33 TN': 33000
+            'Carry': 600,
+            'Nhr': 2500,
+            'Turbo': 4500,
+            'Turbo Sencillo (C2) >=2022': 5500,
+            'Turbo Sencillo (C2) <=2021': 7000,
+            'Sencillo (C2)': 8500,
+            'Minimula / Patineta (2S2)': 15000,
+            'Minimula / Poderosa (3S2)': 20000,
+            'Tractomula (3S3)': 34000
         };
 
         document.getElementById('TIPO_VEHICULO').addEventListener('change', function() {

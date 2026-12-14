@@ -29,8 +29,7 @@ class PriceController extends Controller
     {
         $clientes = DB::table('clientesa')->select('nombre')->orderBy('nombre')->get();
         $municipios = DB::table('municipios')->select('municipio')->get();
-        $tipos = DB::table('tipo_vehiculos')->orderBy('tipo')->get();
-        return view('Price.create', compact('clientes', 'municipios', 'tipos'));
+        return view('Price.create', compact('clientes', 'municipios'));
     }
 
     public function store(Request $request)
@@ -47,7 +46,7 @@ class PriceController extends Controller
             'destino' => 'required',
             'trayecto' => 'required',            
             'tipo_vehiculo' => 'required',
-            'capacidad' => 'required|numeric|min:500|max:33000',
+            'capacidad' => 'required|numeric|min:500|max:34000',
             'costo' => 'required|numeric',            
             'puntos' => 'required|numeric',
             'costo_negocio' => 'required|numeric',
