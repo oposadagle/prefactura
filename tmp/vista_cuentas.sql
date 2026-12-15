@@ -18,7 +18,8 @@
     b.pagado,
     b.razon,
     c.asociado,
-    b.fecver
+    b.fecver,
+    c.centro_costo
    FROM estatos o
      LEFT JOIN estatus a ON o.ide = a.ide
      LEFT JOIN solicitudes b ON a.id = b.id

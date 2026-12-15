@@ -30,6 +30,7 @@ class CuentasPendientesExport implements FromCollection, WithCustomCsvSettings, 
                 'cpagcon',
                 'tpagcon',
                 'cliente',
+                'centro_costo',
                 'id'
             )
             ->whereNotNull('soporte')
@@ -58,6 +59,7 @@ class CuentasPendientesExport implements FromCollection, WithCustomCsvSettings, 
             'CEDULA CUENTA',
             'TELEFONO CUENTA',
             'CLIENTE',
+            'CENTRO DE COSTO',
             'ID'
         ];
     }
@@ -103,6 +105,7 @@ class CuentasPendientesExport implements FromCollection, WithCustomCsvSettings, 
             $diario->cpagcon,
             $diario->tpagcon,
             $diario->cliente,
+            $diario->centro_costo,
             $diario->id
         ];
     }

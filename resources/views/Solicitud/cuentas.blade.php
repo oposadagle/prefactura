@@ -269,6 +269,7 @@
                                 <th class="celdas" style="color: #FFAF61;border: 1px solid #0c213a;">TELEFONO CUENTA
                                 </th>
                                 <th class="celdas" style="color: #FFAF61;border: 1px solid #0c213a;">CLIENTE</th>
+                                <th class="celdas" style="color: #FFAF61;border: 1px solid #0c213a;">CENTRO DE COSTO</th>
                                 <th class="celdas" style="color: #F3F8FF;border: 1px solid #0c213a;">ID</th>
                             </tr>
                         </thead>
@@ -355,6 +356,9 @@
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ $diario->cliente }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ $diario->centro_costo }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ $diario->id }}</td>
