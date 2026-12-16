@@ -436,7 +436,15 @@
                                         {{ strToUpper($diario->origen) }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
-                                        {{ strToUpper($diario->destino_final) }}</td>
+                                        @if ($puedeEditarDestino ?? false)
+                                            <a href="#" class="editable-destino" data-type="select" data-name="destino_real"
+                                                data-pk="{{ $diario->ide }}">
+                                                {{ strToUpper($diario->destino_final) }}
+                                            </a>
+                                        @else
+                                            {{ strToUpper($diario->destino_final) }}
+                                        @endif
+                                    </td>
                                     @if ($diario->facturar == 'NO')
                                         @can('nuevos.costos')
                                             <td class="celdas"
@@ -1334,6 +1342,29 @@
         }
     });
 </script>
+
+@if ($puedeEditarDestino ?? false)
+<script>
+    var municipiosOpciones = @json($municipiosOpciones);
+
+    $('.editable-destino').editable({
+        url: '/solicitud/0/update11',
+        type: 'select',
+        source: municipiosOpciones,
+        emptytext: 'Sin datos',
+        method: 'PUT',
+        success: function(response, newValue) {
+            if (response.success) {
+                $(this).text(newValue ? newValue.toUpperCase() : '');
+            }
+        },
+        params: function(params) {
+            params._method = 'PUT';
+            return params;
+        }
+    });
+</script>
+@endif
 
 <script>
     $('.editablef').on('click', function(e) {

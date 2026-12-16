@@ -1935,7 +1935,20 @@ class SolicitudController extends Controller
             $availableDates[$year][] = $month;
         }
 
-        return view('Solicitud.infoestatus', compact('diarias', 'servicios', 'autos', 'causales', 'availableDates'));
+        $puedeEditarDestino = strtolower((string) (auth()->user()?->email ?? '')) === 'magaly.gil@glecolombia.com';
+        $municipiosOpciones = [];
+
+        if ($puedeEditarDestino) {
+            $municipiosOpciones = DB::table('municipios')
+                ->selectRaw('UPPER(municipio) as municipio')
+                ->orderBy('municipio')
+                ->get()
+                ->map(function ($municipio) {
+                    return ['value' => $municipio->municipio, 'text' => $municipio->municipio];
+                });
+        }
+
+        return view('Solicitud.infoestatus', compact('diarias', 'servicios', 'autos', 'causales', 'availableDates', 'puedeEditarDestino', 'municipiosOpciones'));
     }
 
     public function congelado(Request $request)
@@ -3311,6 +3324,25 @@ class SolicitudController extends Controller
     public function update11(Request $request, Solicitud $solicitud)
     {
         if ($request->ajax()) {
+            if ($request->name === 'destino_real') {
+                $email = strtolower((string) (auth()->user()?->email ?? ''));
+
+                if ($email !== 'magaly.gil@glecolombia.com') {
+                    return response()->json(['success' => false, 'message' => 'No autorizado para modificar el destino.'], 403);
+                }
+
+                $valor = strtoupper(trim((string) $request->value));
+                $existe = DB::table('municipios')->whereRaw('UPPER(municipio) = ?', [$valor])->exists();
+
+                if (! $existe) {
+                    return response()->json(['success' => false, 'message' => 'El destino seleccionado no es válido.'], 422);
+                }
+
+                DB::table('estatus')->where('ide', $request->pk)->update(['destino_real' => $valor]);
+
+                return response()->json(['success' => true]);
+            }
+
             if ($request->name != 'monto_seguro' && $request->name != 'monto_costo') {
                 $value = str_replace('.', '', $request->value);
                 DB::table('estatus')->where('ide', $request->pk)->update([$request->name => $value]);
