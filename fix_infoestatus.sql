@@ -1,3 +1,22 @@
+BEGIN;
+
+ALTER TABLE public.estatus
+    ADD COLUMN IF NOT EXISTS valor_candado_satelital integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS valor_standby integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS valor_desplazamiento_devolucion integer NOT NULL DEFAULT 0;
+
+ALTER TABLE public.estatus
+    ALTER COLUMN valor_cobrar SET EXPRESSION AS (
+        valor_cliente::numeric
+        + (valor_declarado::numeric * monto_seguro / 100)
+        + valor_sobrecosto::numeric
+        + valor_manejo::numeric
+        + valor_servicios::numeric
+        + valor_candado_satelital::numeric
+        + valor_standby::numeric
+        + valor_desplazamiento_devolucion::numeric
+    );
+
 CREATE OR REPLACE VIEW public.infoestatus
  AS
  SELECT a.id,
@@ -201,7 +220,10 @@ CREATE OR REPLACE VIEW public.infoestatus
             END
             ELSE ''::character varying
         END::character varying(50) AS pcd,
-    b.regional
+    b.regional,
+    a.valor_candado_satelital,
+    a.valor_standby,
+    a.valor_desplazamiento_devolucion
    FROM estatus a
      LEFT JOIN solicitudes b ON a.id = b.id
      LEFT JOIN vehiculos c ON b.placa::text = c.placa::text
@@ -212,3 +234,5 @@ CREATE OR REPLACE VIEW public.infoestatus
         FROM estatos
         ORDER BY ide, avalado DESC, cargaone DESC
      ) f ON a.ide = f.ide;
+
+COMMIT;
