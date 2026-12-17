@@ -14,11 +14,13 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
 
     protected $year;
     protected $month;
+    protected $facturar;
 
-    public function __construct($year, $month)
+    public function __construct($year, $month, $facturar = null)
     {
         $this->year = $year;
         $this->month = $month;
+        $this->facturar = $facturar;
     }
 
     public function query()
@@ -38,7 +40,8 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
                 'costo_cs', 'pmon', 'costo_monitoreo', 'pesg',
                 'costo_estudio', 'costo_ampoliza', 'sobrecosto_op', 'seguros',
                 'costo_total', 'valor_cliente', 'monto_seguro', 'seguro_03',
-                'valor_sobrecosto', 'valor_servicios', 'valor_cobrar',
+                'valor_sobrecosto', 'valor_servicios', 'valor_candado_satelital',
+                'valor_standby', 'valor_desplazamiento_devolucion', 'valor_cobrar',
                 'utilidad', 'rentabilidad', 'facturar', 'plfpli', 'carnote',
                 'dcf', 'dts', 'dcyd', 'dpaux', 'dpsby', 'dpmtc', 'dpesc',
                 'dpcas', 'dpmon', 'dpesg', 'dst', 'egreso_anticipo',
@@ -48,6 +51,9 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
                 $this->month === 'todos' ? "{$this->year}-01-01" : sprintf('%04d-%02d-01', $this->year, $this->month),
                 $this->month === 'todos' ? "{$this->year}-12-31" : date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $this->year, $this->month)))
             ])
+            ->when($this->facturar, function ($query) {
+                return $query->where('facturar', $this->facturar);
+            })
             // "id" no es único (una solicitud puede tener varias guías). Se usa "ide"
             // (PK de estatus/unique) como desempate para que la paginación por chunks
             // sea estable y no repita ni omita filas en el Excel.
@@ -114,6 +120,9 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
             $record->seguro_03,
             $record->valor_sobrecosto,
             $record->valor_servicios,
+            $record->valor_candado_satelital,
+            $record->valor_standby,
+            $record->valor_desplazamiento_devolucion,
             $record->valor_cobrar,
             $record->utilidad,
             $record->rentabilidad,
@@ -200,8 +209,11 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
             'VALOR FACTURAR EN FLETE',
             '% FACTURAR SEGURO',
             'VALOR COBRAR_EN SEGURO',
-            'VALOR COBRAR SOBRECOSTOS',
-            'VALOR SERVICIOS COMP.',
+            'VALOR CARGUE Y DESCARGUE',
+            'VALOR ESCOLTA',
+            'VALOR CANDADO SATELITAL',
+            'VALOR STANDBY',
+            'DESPLAZAMIENTO Y-O DEVOLUCION',
             'VALOR TOTAL_A COBRAR',
             'UTILIDAD',
             'RENTABILIDAD',

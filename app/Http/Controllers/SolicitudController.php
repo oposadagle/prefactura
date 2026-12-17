@@ -1644,8 +1644,10 @@ class SolicitudController extends Controller
             $filename = 'estatus_'.$year.'_'.str_pad($month, 2, '0', STR_PAD_LEFT).'.xlsx';
         }
 
+        $facturar = in_array($request->input('facturar'), ['SI', 'NO'], true) ? $request->input('facturar') : null;
+
         // Descargar usando el Export modificado
-        return Excel::download(new EstatusExport($year, $month), $filename);
+        return Excel::download(new EstatusExport($year, $month, $facturar), $filename);
     }
 
     public function prefacturas(Request $request)

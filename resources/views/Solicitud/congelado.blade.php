@@ -55,8 +55,12 @@
                             </option>
                         @endforeach
                     </select>
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="btn btn-primary" title="Buscar">
                         <i class="fas fa-search"></i>
+                    </button>
+                    <button type="submit" formaction="{{ route('solicitud.estatus') }}" name="facturar" value="SI"
+                        class="btn btn-primary ms-2" style="font-size: 12px;font-family: Titillium Web;font-weight: 700;">
+                        DESCARGAR
                     </button>
                 </form>
             </div>
@@ -148,8 +152,11 @@
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR FACTURAR EN FLETE</th>
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">% FACTURAR SEGURO</th>
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR COBRAR_EN SEGURO</th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR COBRAR SOBRECOSTOS</th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR SERVICIOS COMP.</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR CARGUE Y DESCARGUE</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR ESCOLTA</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR CANDADO SATELITAL</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR STANDBY</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">DESPLAZAMIENTO Y-O DEVOLUCION</th>
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR TOTAL_A COBRAR</th>
                                 <th class="celdas" style="color: #F0F3FF;border: 1px solid #0c213a;">UTILIDAD</th>
                                 <th class="celdas" style="color: #F0F3FF;border: 1px solid #0c213a;">RENTABILIDAD</th>
@@ -534,13 +541,32 @@
                                             {{ number_format($diario->valor_servicios, 0, ',', '.') }}
                                         </a>                                        
                                     </td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        <a href="#" class="editabler" data-type="text" data-name="valor_candado_satelital" data-pk="{{$diario->ide}}">
+                                            {{ number_format($diario->valor_candado_satelital, 0, ',', '.') }}
+                                        </a>
+                                    </td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        <a href="#" class="editabler" data-type="text" data-name="valor_standby" data-pk="{{$diario->ide}}">
+                                            {{ number_format($diario->valor_standby, 0, ',', '.') }}
+                                        </a>
+                                    </td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        <a href="#" class="editabler" data-type="text" data-name="valor_desplazamiento_devolucion" data-pk="{{$diario->ide}}">
+                                            {{ number_format($diario->valor_desplazamiento_devolucion, 0, ',', '.') }}
+                                        </a>
+                                    </td>
                                 @else                                    
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_cliente, 0, ',', '.') }}</td>
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ $diario->monto_seguro }}</td>
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->seguro_03, 0, ',', '.') }}</td>
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_sobrecosto, 0, ',', '.') }}</td>
                                     
-                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_servicios, 0, ',', '.') }}</td>                                @endif
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_servicios, 0, ',', '.') }}</td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_candado_satelital, 0, ',', '.') }}</td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_standby, 0, ',', '.') }}</td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_desplazamiento_devolucion, 0, ',', '.') }}</td>
+                                @endif
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_cobrar, 0, ',', '.') }}</td>                             
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->utilidad, 0, ',', '.') }}</td>                                    
                                         @php
@@ -589,6 +615,9 @@
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_sobrecosto, 0, ',', '.') }}</td>
                                     
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_servicios, 0, ',', '.') }}</td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_candado_satelital, 0, ',', '.') }}</td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_standby, 0, ',', '.') }}</td>
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_desplazamiento_devolucion, 0, ',', '.') }}</td>
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->valor_cobrar, 0, ',', '.') }}</td>
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">{{ number_format($diario->utilidad, 0, ',', '.') }}</td>
                                         @php
