@@ -18,6 +18,9 @@ Tabla creada para registrar las novedades de los servicios (manifiestos).
 | `placa` | varchar nullable | **nuevo** — placa del servicio al crear la novedad |
 | `manifiesto` | varchar | `razon` de la solicitud |
 | `manifiesto_origen` | varchar nullable | **nuevo** — manifiesto de donde viene un `DESCUENTO` (origen) |
+| `estado` | varchar default 'Pendiente' | **nuevo** — `Pendiente` / `Confirmado` (al subir liquidación PDF) |
+| `liquidacion` | text nullable | **nuevo** — PDF de liquidación codificado en base64 |
+| `fecha_liquidacion` | timestamp nullable | **nuevo** — fecha/hora en que se subió el PDF de liquidación |
 | `tipo_novedad` | varchar | ver lista abajo |
 | `clase_novedad` | varchar nullable | CONGELAR/DESCONGELAR, DEVOLUCION TOTAL/PARCIAL, etc. |
 | `valor` | integer | valor de la novedad |
@@ -35,6 +38,7 @@ Tabla creada para registrar las novedades de los servicios (manifiestos).
 - `2026_09_20_000000_add_placa_to_novedades_table.php`
 - `2026_09_23_000000_add_ide_aplicado_to_novedades_table.php`
 - `2026_09_30_000000_add_manifiesto_origen_to_novedades_table.php`
+- `2026_12_16_000000_add_estado_liquidacion_to_novedades_table.php`
 
 > **Importante:** en producción (Laravel Cloud) la tabla `novedades` se creó **manualmente** y varias columnas también se aplicaron con SQL directo. Si se agregan migraciones nuevas, probablemente toque aplicarlas manualmente en producción (ver sección 9).
 
@@ -72,6 +76,8 @@ $pagoCompleto = in_array($paytype, ['CONTADO', 'CONTADO AM.', 'CONTADO PM.'])
   - tipo saldo → descuenta `valor_saldo` (vía columnas NOVEDADES/SALDO TOTAL).
 
 `paytype` incluye: `PM. ANTICIPAR`, `AM. ANTICIPAR`, `CONTADO AM.`, `ANTICIPO NOCHE`, `CONTADO PM.`, `CONTADO`, `SEMANAL`, `ANTICIPO PM`, `CREDITO`.
+
+> **Nota (dic-2026):** en `/solicitud` el selector de `paytype` ya no ofrece `SEMANAL`: se muestra y guarda como `OPERACIONES` para nuevas selecciones (mapeo en `SolicitudController@index` sobre la tabla `medios`). Los registros históricos con `SEMANAL` no se modificaron. El badge rojo aplica a ambos (`SEMANAL` y `OPERACIONES`).
 
 ---
 
@@ -149,7 +155,7 @@ Detalles de implementación:
 ### `/solicitud` (Registros activos)
 - Columna **NOVEDAD** (botón `+` verde `#00FF9C`) antes de PLACA. Solo visible con permiso `novedades`.
 - Botón habilitado solo si: `razon` no nulo, `costo > 0`, paytype válido, estado ≠ cancelado.
-- Modal NOVEDAD (formulario) con lógica por tipo.
+- Modal NOVEDAD (formulario) con lógica por tipo. Opción `PENDIENTES` quitada del select; la opción de `ESCOLTA Y CANDADO SATELITAL` se muestra como **ESCOLTA** (conserva el value original).
 - Placa con borde amarillo `#e9af00` cuando tiene valor.
 
 ### `/anticipos` (Anticipos diarios)
@@ -191,6 +197,14 @@ Detalles de implementación:
 - Columna **DETALLE** después de ESTADO.
 - Modal que muestra **todas las novedades de la placa** (ordenadas por fecha desc) — endpoint `detalleNovedadesPorPlaca`.
 - En novedades `DESCUENTO` muestra `manifiesto_origen → manifiesto`.
+
+### `/registro-novedades` (Masivos > Operaciones > Registro novedades)
+- Visible solo para `sara.ortiz@glecolombia.com`; validación por email en `header.blade.php` y en el controller (`abort_unless($this->usuarioPuedeRegistroNovedades(), 403)`).
+- Ruta `GET /registro-novedades` → `SolicitudController@registroNovedades`; vista `resources/views/Solicitud/registro_novedades.blade.php`.
+- Lista todas las novedades en DataTables ordenada por **ID descendente** (`order: [[0, 'desc']]`) con columnas: ID, SOLICITUD (`ide`), MANIFIESTO, ESTADO, LIQUIDACIÓN, FECHA LIQUIDACIÓN, TIPO NOVEDAD, CLASE NOVEDAD, VALOR, SOPORTE, VALOR FALTANTE, CUOTAS, PLACA, NOTA, IDE APLICADO, MANIFIESTO ORIGEN, USUARIO, FECHA CREACIÓN. Los 3 campos nuevos se muestran después de MANIFIESTO; `estado` se muestra en MAYÚSCULA y negrita.
+- `soporte`: ícono 📄 que abre `GET /registro-novedades/soporte/{id}` (inline).
+- `liquidacion`: ícono 📄 si existe (ver PDF) y botón 📤 que abre modal para subir un PDF. Al subir (`POST /registro-novedades/{id}/liquidacion`) se guarda el PDF en base64, `fecha_liquidacion = now('America/Bogota')` y `estado = 'Confirmado'`. Ver: `GET /registro-novedades/liquidacion/{id}`.
+- No usa permiso Spatie nuevo; el acceso es temporal por email.
 
 ---
 
@@ -246,6 +260,9 @@ Al crear permisos nuevos: `php artisan permission:cache-reset`.
 - `resources/views/components/footer.blade.php`
 - `routes/web.php`
 - `database/migrations/2026_09_30_000000_add_manifiesto_origen_to_novedades_table.php` (nuevo)
+- `database/migrations/2026_12_16_000000_add_estado_liquidacion_to_novedades_table.php` (nuevo)
+- `resources/views/Solicitud/registro_novedades.blade.php` (nuevo)
+- `resources/views/components/header.blade.php` (menú Registro novedades)
 
 ---
 
@@ -255,6 +272,9 @@ Al crear permisos nuevos: `php artisan permission:cache-reset`.
   ALTER TABLE novedades ADD COLUMN placa VARCHAR NULL;
   ALTER TABLE novedades ADD COLUMN ide_aplicado BIGINT NULL;
   ALTER TABLE novedades ADD COLUMN manifiesto_origen VARCHAR NULL;
+  ALTER TABLE novedades ADD COLUMN estado VARCHAR NOT NULL DEFAULT 'Pendiente';
+  ALTER TABLE novedades ADD COLUMN liquidacion TEXT NULL;
+  ALTER TABLE novedades ADD COLUMN fecha_liquidacion TIMESTAMP NULL;
   ```
 - Crear permiso `acuerdo` (si no existe) y limpiar cache de Spatie.
 - Verificar que `abrirModalSeguro` esté en el footer desplegado.

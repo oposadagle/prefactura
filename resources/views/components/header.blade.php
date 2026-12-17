@@ -190,6 +190,9 @@
                                             <li class="nav-item"><a class="nav-link" href="{{ route('solicitud.historico') }}">Registro
                                                     histórico</a></li>
                                             @endcan
+                                            @if (strtolower(trim((string) (auth()->user()?->email ?? ''))) === 'sara.ortiz@glecolombia.com')
+                                            <li class="nav-item"><a class="nav-link" href="{{ route('solicitud.registroNovedades') }}">Registro novedades</a></li>
+                                            @endif
                                             @can('solicitud.sac')
                                             <li class="nav-item"><a class="nav-link" href="{{ route('solicitud.sac') }}">Servicio al cliente</a></li>
                                             @endcan

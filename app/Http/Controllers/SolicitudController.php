@@ -3894,6 +3894,144 @@ class SolicitudController extends Controller
         return response()->json($novedades);
     }
 
+    /**
+     * Usuario autorizado temporalmente para el menú Registro novedades.
+     */
+    private function usuarioPuedeRegistroNovedades(): bool
+    {
+        return strtolower(trim((string) (auth()->user()?->email ?? ''))) === 'sara.ortiz@glecolombia.com';
+    }
+
+    public function registroNovedades()
+    {
+        abort_unless($this->usuarioPuedeRegistroNovedades(), 403);
+
+        $userName = Auth::user()->name;
+        $novedades = DB::table('novedades')
+            ->select(
+                'id',
+                'ide',
+                'manifiesto',
+                'estado',
+                'fecha_liquidacion',
+                'tipo_novedad',
+                'clase_novedad',
+                'valor',
+                'nota',
+                'valor_faltante',
+                'cuotas',
+                'placa',
+                'ide_aplicado',
+                'manifiesto_origen',
+                'update_user',
+                'created_at'
+            )
+            ->selectRaw("CASE WHEN soporte IS NOT NULL AND soporte <> '' THEN 1 ELSE 0 END AS tiene_soporte")
+            ->selectRaw("CASE WHEN liquidacion IS NOT NULL AND liquidacion <> '' THEN 1 ELSE 0 END AS tiene_liquidacion")
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        return view('Solicitud.registro_novedades', compact('novedades', 'userName'));
+    }
+
+    public function subirLiquidacionNovedad(Request $request, $id)
+    {
+        if (! $this->usuarioPuedeRegistroNovedades()) {
+            return response()->json(['success' => false, 'message' => 'No autorizado para esta acción.'], 403);
+        }
+
+        $request->validate([
+            'pdf' => 'required|file|mimes:pdf',
+        ], [
+            'pdf.required' => 'Debe seleccionar un archivo PDF.',
+            'pdf.mimes' => 'El archivo debe ser un PDF válido.',
+        ]);
+
+        $novedad = DB::table('novedades')->where('id', $id)->first();
+        if (! $novedad) {
+            return response()->json(['success' => false, 'message' => 'Novedad no encontrada.'], 404);
+        }
+
+        $ahora = Carbon::now('America/Bogota');
+        $pdf = base64_encode(file_get_contents($request->file('pdf')->getRealPath()));
+
+        DB::table('novedades')->where('id', $id)->update([
+            'liquidacion' => $pdf,
+            'fecha_liquidacion' => $ahora,
+            'estado' => 'Confirmado',
+            'updated_at' => $ahora,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Liquidación subida correctamente. Estado: Confirmado.',
+            'estado' => 'Confirmado',
+            'fecha_liquidacion' => $ahora->format('Y-m-d H:i'),
+        ]);
+    }
+
+    public function showSoporteNovedad($id)
+    {
+        abort_unless($this->usuarioPuedeRegistroNovedades(), 403);
+
+        $novedad = DB::table('novedades')->where('id', $id)->first();
+        if (! $novedad || ! $novedad->soporte) {
+            abort(404);
+        }
+
+        return $this->responderArchivoBase64($novedad->soporte, 'soporte_novedad_' . $id);
+    }
+
+    public function showLiquidacionNovedad($id)
+    {
+        abort_unless($this->usuarioPuedeRegistroNovedades(), 403);
+
+        $novedad = DB::table('novedades')->where('id', $id)->first();
+        if (! $novedad || ! $novedad->liquidacion) {
+            abort(404);
+        }
+
+        return $this->responderArchivoBase64($novedad->liquidacion, 'liquidacion_novedad_' . $id, true);
+    }
+
+    private function responderArchivoBase64($data, $nombreBase, $forzarPdf = false)
+    {
+        $mime = $forzarPdf ? 'application/pdf' : null;
+        $contenido = $data;
+
+        if (strpos($data, 'data:') === 0) {
+            $partes = explode(',', $data, 2);
+            $meta = $partes[0] ?? '';
+            $contenido = $partes[1] ?? '';
+            if (! $mime) {
+                $mime = str_replace('data:', '', explode(';', $meta)[0]) ?: null;
+            }
+        }
+
+        $binario = base64_decode($contenido);
+        if ($binario === false) {
+            abort(404);
+        }
+
+        if (! $mime) {
+            $prefijo = substr($contenido, 0, 10);
+            if (str_starts_with($prefijo, '/9j/')) {
+                $mime = 'image/jpeg';
+            } elseif (str_starts_with($prefijo, 'iVBOR')) {
+                $mime = 'image/png';
+            } else {
+                $mime = 'application/pdf';
+            }
+        }
+
+        $ext = $mime === 'application/pdf' ? 'pdf' : ($mime === 'image/png' ? 'png' : 'jpg');
+
+        return response($binario)
+            ->header('Content-Type', $mime)
+            ->header('Content-Disposition', 'inline; filename="' . $nombreBase . '.' . $ext . '"');
+    }
+
     private function aplicarCuotasAcuerdo($ideAcuerdo)
     {
         $incluidos = ['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE'];
