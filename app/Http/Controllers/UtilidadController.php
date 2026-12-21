@@ -127,7 +127,7 @@ class UtilidadController extends Controller
         $fechaActual = Carbon::now();
 
         foreach ($diarias as $diario) {
-            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fecha_envio, 9, $festivos);
+            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fecha_envio, 30, $festivos);
             if (
                 !is_null($diario->fecha_tentativa) &&
                 Carbon::parse($diario->fecha_tentativa)->lt($fechaActual) &&

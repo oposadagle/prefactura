@@ -83,7 +83,7 @@ class AnticiposExport implements FromQuery, WithHeadings, WithMapping
             $record->egreso_saldo,
             $record->fecha_saldo,
             $record->saldo_final,
-            $this->calcularFechaTentativa($record->fenv_cumplido, 9, $this->festivos)
+            $this->calcularFechaTentativa($record->fenv_cumplido, 30, $this->festivos)
         ];
     }
 

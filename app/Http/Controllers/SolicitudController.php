@@ -368,7 +368,7 @@ class SolicitudController extends Controller
             ->toArray();
 
         foreach ($diarias as $diario) {
-            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fenv_cumplido, 9, $festivos);
+            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fenv_cumplido, 30, $festivos);
             $esContado = in_array($diario->paytype, ['CONTADO', 'CONTADO AM.', 'CONTADO PM.']);
             $novedadesPropias = floatval($novedadesSums[$diario->razon] ?? 0);
             $diario->total_traslado = floatval($trasladosSums[$diario->id] ?? 0);
@@ -442,7 +442,7 @@ class SolicitudController extends Controller
 
         // Calcula la fecha tentativa para cada entrada
         foreach ($diarias as $diario) {
-            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fecha_envio, 9, $festivos);
+            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fecha_envio, 30, $festivos);
             $esContado = in_array($diario->paytype, ['CONTADO', 'CONTADO AM.', 'CONTADO PM.']);
             $diario->total_traslado = floatval($trasladosSums[$diario->id] ?? 0);
             $diario->total_novedades = floatval($novedadesSums[$diario->razon] ?? 0) + $diario->total_traslado;
@@ -718,7 +718,7 @@ class SolicitudController extends Controller
             ->toArray();
 
         foreach ($diarias as $diario) {
-            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fecha_envio, 9, $festivos);
+            $diario->fecha_tentativa = $this->calcularFechaTentativa($diario->fecha_envio, 30, $festivos);
             $diario->total_traslado = floatval($trasladosSums[$diario->id] ?? 0);
             $diario->total_novedades = floatval($novedadesSums[$diario->razon] ?? 0) + $diario->total_traslado;
             $diario->saldo_total = floatval($diario->valor_saldo) - floatval($diario->total_novedades);
@@ -1622,7 +1622,7 @@ class SolicitudController extends Controller
                             $record->recibido_cumplido,
                             $record->tipo_pago,
                             $record->fenv_cumplido,
-                            $this->calcularFechaTentativa($record->fenv_cumplido, 9, $festivos),
+                            $this->calcularFechaTentativa($record->fenv_cumplido, 30, $festivos),
                             $record->enviado,
                             $record->notasded,
                         ], ';');
