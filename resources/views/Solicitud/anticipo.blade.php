@@ -134,7 +134,7 @@
                         <input type="date" name="fecha_fin" value="{{ $fechaFin }}" class="form-control me-2"
                             style="width: 150px; font-size: 12px;" title="Fecha fin">
                         <input type="text" name="buscar" value="{{ $buscar }}" class="form-control me-2"
-                            placeholder="Buscar manifiesto" style="width: 170px; font-size: 12px;">
+                            placeholder="Buscar manifiesto, placa o cédula saldo" style="width: 260px; font-size: 12px;">
                         <select name="per_page" class="form-select me-2" style="width: 115px; font-size: 12px;">
                             @foreach ([50, 100, 200, 500] as $n)
                                 <option value="{{ $n }}" {{ $perPage == $n ? 'selected' : '' }}>{{ $n }} / pág.</option>

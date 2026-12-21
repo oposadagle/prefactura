@@ -279,9 +279,7 @@ class SolicitudController extends Controller
             ->whereNotIn('states', $excluidos)
             ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin]);
 
-        if ($buscar !== '') {
-            $query->where('razon', 'like', '%'.$buscar.'%');
-        }
+        $this->aplicarFiltroBusquedaAnticipo($query, $buscar);
 
         $diarias = $query->orderBy('fecha_cargue', 'desc')
             ->paginate($perPage)
@@ -330,6 +328,21 @@ class SolicitudController extends Controller
         rsort($novedadesMesesDisponibles);
 
         return view('Solicitud.anticipo', compact('diarias', 'festivos', 'userName', 'fechaInicio', 'fechaFin', 'buscar', 'perPage', 'hayManifiestos', 'novedadesAnios', 'novedadesMesesDisponibles', 'novedadesAnio', 'novedadesMes', 'novedadesDates'));
+    }
+
+    private function aplicarFiltroBusquedaAnticipo($query, string $buscar)
+    {
+        if ($buscar === '') {
+            return $query;
+        }
+
+        $like = '%'.$buscar.'%';
+
+        return $query->where(function ($q) use ($like) {
+            $q->where('razon', 'ILIKE', $like)
+                ->orWhere('placa', 'ILIKE', $like)
+                ->orWhere('cpagsal', 'ILIKE', $like);
+        });
     }
 
     private function enriquecerAnticipos($diarias, array $festivos)
@@ -1569,7 +1582,7 @@ class SolicitudController extends Controller
                 ->whereIn('paytype', $incluidos)
                 ->whereNotIn('states', $excluidos)
                 ->whereBetween('fecha_cargue', [$fechaInicio, $fechaFin])
-                ->when($buscar !== '', fn ($q) => $q->where('razon', 'like', '%'.$buscar.'%'))
+                ->when($buscar !== '', fn ($q) => $this->aplicarFiltroBusquedaAnticipo($q, $buscar))
                 ->orderBy('fecha_cargue', 'desc')
                 ->chunk(2000, function ($records) use ($file, $festivos) {
                     foreach ($records as $record) {
