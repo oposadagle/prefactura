@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -2463,75 +2464,249 @@ class SolicitudController extends Controller
             return back()->with('error', 'No se pudo leer el archivo de manifiestos');
         }
 
-        $manifiestos = [];
-        $esPrimeraFila = true;
+        $filas = $xlsx->rows();
+        unset($xlsx);
 
-        foreach ($xlsx->rows() as $fila) {
-            if ($esPrimeraFila) {
-                $esPrimeraFila = false;
+        if (count($filas) < 2) {
+            return back()->with('error', 'El archivo no contiene registros para procesar');
+        }
+
+        $encabezado = array_shift($filas);
+        $columnas = [];
+        foreach ($encabezado as $indice => $titulo) {
+            $columnas[$this->normalizarEncabezadoExcel($titulo)] = $indice;
+        }
+
+        $idxManifiesto = $columnas['MANIFIESTO'] ?? null;
+        $idxDocumentos = $columnas['DOCUMENTOS_QUE_DEBE_RECIBIR'] ?? null;
+        $idxFechaRecibido = $columnas['FECHA_RECIBIDO_CUMPLIDO'] ?? null;
+
+        $faltantes = [];
+        if ($idxManifiesto === null) {
+            $faltantes[] = 'MANIFIESTO';
+        }
+        if ($idxDocumentos === null) {
+            $faltantes[] = 'DOCUMENTOS QUE DEBE RECIBIR';
+        }
+        if ($idxFechaRecibido === null) {
+            $faltantes[] = 'FECHA RECIBIDO CUMPLIDO';
+        }
+
+        if (! empty($faltantes)) {
+            return back()->with(
+                'error',
+                'El archivo no contiene las columnas obligatorias: '.implode(', ', $faltantes).'.'
+            );
+        }
+
+        $registros = [];
+        $errores = [];
+
+        foreach ($filas as $indiceFila => $fila) {
+            $numeroFila = $indiceFila + 2;
+            $manifiesto = $this->normalizarManifiesto($fila[$idxManifiesto] ?? null);
+            $documentos = strtoupper(trim((string) ($fila[$idxDocumentos] ?? '')));
+            $fechaRecibido = $this->normalizarFechaExcel($fila[$idxFechaRecibido] ?? null);
+
+            if ($manifiesto === '' && $documentos === '' && $fechaRecibido === null) {
                 continue;
             }
 
-            $manifiesto = trim((string) ($fila[0] ?? ''));
-            if ($manifiesto !== '') {
-                $manifiestos[] = $manifiesto;
+            if ($manifiesto === '') {
+                $errores[] = "Fila {$numeroFila}: el MANIFIESTO es obligatorio.";
+                continue;
             }
+
+            if (! in_array($documentos, ['SI', 'NO'], true)) {
+                $errores[] = "Fila {$numeroFila}: DOCUMENTOS QUE DEBE RECIBIR debe ser SI o NO.";
+                continue;
+            }
+
+            if (! $fechaRecibido) {
+                $errores[] = "Fila {$numeroFila}: FECHA RECIBIDO CUMPLIDO es obligatoria y debe ser una fecha válida.";
+                continue;
+            }
+
+            $registros[$manifiesto] = [
+                'manifiesto' => $manifiesto,
+                'documentos_que_debe_recibir' => $documentos,
+                'fecha_recibido_cumplido' => $fechaRecibido,
+            ];
         }
 
-        unset($xlsx);
+        if (! empty($errores)) {
+            $mensaje = implode(' ', array_slice($errores, 0, 5));
+            if (count($errores) > 5) {
+                $mensaje .= ' ... y '. (count($errores) - 5) .' fila(s) más con errores.';
+            }
 
-        $manifiestos = array_values(array_unique($manifiestos));
+            return back()->with('error', $mensaje);
+        }
 
-        if (empty($manifiestos)) {
+        if (empty($registros)) {
             return back()->with('error', 'No se encontraron manifiestos en el archivo');
         }
 
-        $datos = [
-            'manifiestos' => json_encode($manifiestos),
-            'updated_by' => Auth::user()->name ?? null,
-            'updated_at' => now(),
-        ];
+        $registros = array_values($registros);
 
-        if (DB::table('manifiestos_cumplido')->where('id', 1)->exists()) {
-            DB::table('manifiestos_cumplido')->where('id', 1)->update($datos);
-        } else {
-            $datos['id'] = 1;
-            $datos['created_at'] = now();
-            DB::table('manifiestos_cumplido')->insert($datos);
-        }
+        DB::transaction(function () use ($registros) {
+            $datos = [
+                'manifiestos' => json_encode($registros),
+                'updated_by' => Auth::user()->name ?? null,
+                'updated_at' => now(),
+            ];
+
+            if (DB::table('manifiestos_cumplido')->where('id', 1)->exists()) {
+                DB::table('manifiestos_cumplido')->where('id', 1)->update($datos);
+            } else {
+                $datos['id'] = 1;
+                $datos['created_at'] = now();
+                DB::table('manifiestos_cumplido')->insert($datos);
+            }
+
+            // Guarda la fecha de recibido cumplido para todos los registros, sin importar SI/NO.
+            $this->actualizarRecibidoCumplidoManifiestos($registros);
+        });
 
         return back()
             ->with('success', 'Manifiestos cargados correctamente')
-            ->with('cantidad', count($manifiestos));
+            ->with('cantidad', count($registros));
     }
 
     public function descargarManifiestos()
     {
         $registro = DB::table('manifiestos_cumplido')->where('id', 1)->first();
 
-        $manifiestos = $registro ? json_decode($registro->manifiestos, true) : null;
-        $manifiestos = is_array($manifiestos) ? array_values(array_filter($manifiestos)) : [];
+        $registros = $registro ? $this->normalizarRegistrosManifiestosCumplido($registro->manifiestos) : [];
 
-        if (empty($manifiestos)) {
+        if (empty($registros)) {
             return back()->with('error', 'No hay manifiestos cargados. Suba un archivo primero.');
         }
 
-        $resultados = DB::table('infoestatus')
-            ->selectRaw('id, fecha_cargue as fecha_servicio, now()::date as llegada_cumplido_gle, now()::date as entrega_facturacion, guia, razon as manifiesto, cliente, origen, destino, documento_cliente, destinatario, direccion')
-            ->whereIn('razon', $manifiestos)
-            ->orderBy('razon')
-            ->get();
+        $hoy = now()->toDateString();
+        foreach ($registros as &$item) {
+            if (empty($item['fecha_recibido_cumplido'])) {
+                $item['fecha_recibido_cumplido'] = $hoy;
+            }
+        }
+        unset($item);
 
-        DB::table('solicitudes')
-            ->whereIn('razon', $manifiestos)
-            ->update([
-                'recibido_cumplido' => DB::raw('NOW()::date'),
-                'updated_at' => DB::raw('NOW()'),
-            ]);
+        // En ambos casos (SI y NO) se guarda la fecha recibido cumplido en solicitudes.
+        $this->actualizarRecibidoCumplidoManifiestos($registros);
+
+        $registrosReporte = array_values(array_filter(
+            $registros,
+            fn ($item) => $item['documentos_que_debe_recibir'] === 'SI'
+        ));
+
+        $manifiestosReporte = array_values(array_unique(array_column($registrosReporte, 'manifiesto')));
+        $fechaPorManifiesto = [];
+        foreach ($registrosReporte as $item) {
+            $fechaPorManifiesto[$item['manifiesto']] = $item['fecha_recibido_cumplido'];
+        }
+
+        if (empty($manifiestosReporte)) {
+            $resultados = collect();
+        } else {
+            $resultados = DB::table('infoestatus')
+                ->selectRaw('id, fecha_cargue as fecha_servicio, now()::date as llegada_cumplido_gle, now()::date as entrega_facturacion, guia, razon as manifiesto, cliente, origen, destino, documento_cliente, destinatario, direccion')
+                ->whereIn('razon', $manifiestosReporte)
+                ->orderBy('razon')
+                ->get();
+
+            foreach ($resultados as $resultado) {
+                if (isset($fechaPorManifiesto[$resultado->manifiesto])) {
+                    $resultado->llegada_cumplido_gle = $fechaPorManifiesto[$resultado->manifiesto];
+                }
+            }
+        }
 
         $filename = 'manifiestos_cumplido_'.date('Ymd_His').'.xlsx';
 
         return Excel::download(new ManifiestosReporteExport($resultados), $filename);
+    }
+
+    private function normalizarEncabezadoExcel($valor): string
+    {
+        $texto = Str::ascii(trim((string) $valor));
+        $texto = strtoupper($texto);
+        $texto = preg_replace('/[^A-Z0-9]+/', '_', $texto);
+
+        return trim($texto, '_');
+    }
+
+    private function normalizarRegistrosManifiestosCumplido($contenido): array
+    {
+        $items = json_decode((string) $contenido, true);
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $registros = [];
+        foreach ($items as $item) {
+            if (is_string($item)) {
+                $manifiesto = trim($item);
+                if ($manifiesto === '') {
+                    continue;
+                }
+
+                $registros[] = [
+                    'manifiesto' => $manifiesto,
+                    'documentos_que_debe_recibir' => 'SI',
+                    'fecha_recibido_cumplido' => null,
+                ];
+                continue;
+            }
+
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $manifiesto = trim((string) ($item['manifiesto'] ?? ''));
+            if ($manifiesto === '') {
+                continue;
+            }
+
+            $documentos = strtoupper(trim((string) ($item['documentos_que_debe_recibir'] ?? 'SI')));
+            if (! in_array($documentos, ['SI', 'NO'], true)) {
+                $documentos = 'SI';
+            }
+
+            $registros[] = [
+                'manifiesto' => $manifiesto,
+                'documentos_que_debe_recibir' => $documentos,
+                'fecha_recibido_cumplido' => $this->normalizarFechaExcel($item['fecha_recibido_cumplido'] ?? null),
+            ];
+        }
+
+        return $registros;
+    }
+
+    private function actualizarRecibidoCumplidoManifiestos(array $registros): int
+    {
+        $porFecha = [];
+        foreach ($registros as $item) {
+            $manifiesto = trim((string) ($item['manifiesto'] ?? ''));
+            $fecha = $item['fecha_recibido_cumplido'] ?? null;
+
+            if ($manifiesto === '' || ! $fecha) {
+                continue;
+            }
+
+            $porFecha[$fecha][] = $manifiesto;
+        }
+
+        $actualizadas = 0;
+        foreach ($porFecha as $fecha => $manifiestos) {
+            $actualizadas += DB::table('solicitudes')
+                ->whereIn('razon', array_values(array_unique($manifiestos)))
+                ->update([
+                    'recibido_cumplido' => $fecha,
+                    'updated_at' => now(),
+                ]);
+        }
+
+        return $actualizadas;
     }
 
     public function procesarRegistros(Request $request)
