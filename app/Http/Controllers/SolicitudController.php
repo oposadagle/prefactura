@@ -2479,7 +2479,7 @@ class SolicitudController extends Controller
 
         $idxManifiesto = $columnas['MANIFIESTO'] ?? null;
         $idxDocumentos = $columnas['DOCUMENTOS_QUE_DEBE_RECIBIR'] ?? $columnas['DOCUMENTOS'] ?? null;
-        $idxFechaRecibido = $columnas['FECHA_RECIBIDO_CUMPLIDO'] ?? null;
+        $idxFechaRecibido = $columnas['RECIBIDO_CUMPLIDO'] ?? $columnas['FECHA_RECIBIDO_CUMPLIDO'] ?? null;
 
         $faltantes = [];
         if ($idxManifiesto === null) {
@@ -2489,7 +2489,7 @@ class SolicitudController extends Controller
             $faltantes[] = 'DOCUMENTOS QUE DEBE RECIBIR (o DOCUMENTOS)';
         }
         if ($idxFechaRecibido === null) {
-            $faltantes[] = 'FECHA RECIBIDO CUMPLIDO';
+            $faltantes[] = 'RECIBIDO CUMPLIDO';
         }
 
         if (! empty($faltantes)) {
@@ -2523,7 +2523,7 @@ class SolicitudController extends Controller
             }
 
             if (! $fechaRecibido) {
-                $errores[] = "Fila {$numeroFila}: FECHA RECIBIDO CUMPLIDO es obligatoria y debe ser una fecha válida.";
+                $errores[] = "Fila {$numeroFila}: RECIBIDO CUMPLIDO es obligatorio y debe ser una fecha válida.";
                 continue;
             }
 
