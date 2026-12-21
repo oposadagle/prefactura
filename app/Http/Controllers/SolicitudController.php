@@ -2478,7 +2478,7 @@ class SolicitudController extends Controller
         }
 
         $idxManifiesto = $columnas['MANIFIESTO'] ?? null;
-        $idxDocumentos = $columnas['DOCUMENTOS_QUE_DEBE_RECIBIR'] ?? null;
+        $idxDocumentos = $columnas['DOCUMENTOS_QUE_DEBE_RECIBIR'] ?? $columnas['DOCUMENTOS'] ?? null;
         $idxFechaRecibido = $columnas['FECHA_RECIBIDO_CUMPLIDO'] ?? null;
 
         $faltantes = [];
@@ -2486,7 +2486,7 @@ class SolicitudController extends Controller
             $faltantes[] = 'MANIFIESTO';
         }
         if ($idxDocumentos === null) {
-            $faltantes[] = 'DOCUMENTOS QUE DEBE RECIBIR';
+            $faltantes[] = 'DOCUMENTOS QUE DEBE RECIBIR (o DOCUMENTOS)';
         }
         if ($idxFechaRecibido === null) {
             $faltantes[] = 'FECHA RECIBIDO CUMPLIDO';
