@@ -2821,7 +2821,9 @@ class SolicitudController extends Controller
             return redirect()->back()->withErrors(['month' => 'Mes inv├ílido']);
         }
 
-        return Excel::download(new LogsExport($month), 'logs_mes_'.$month.'.xlsx');
+        $buscar = trim((string) $request->input('buscar'));
+
+        return Excel::download(new LogsExport($month, $buscar), 'logs_mes_'.$month.'.xlsx');
     }
 
     public function mastotal(Request $request)
@@ -3150,6 +3152,7 @@ class SolicitudController extends Controller
                 }
 
                 $updateData = [$request->name => $value];
+                $solicitudData = null;
 
                 // Solo actualizar 'registrado' si se esta modificando el campo 'costo'
                 if ($request->name === 'costo') {
@@ -3201,11 +3204,25 @@ class SolicitudController extends Controller
                     ->where('id', $request->pk)
                     ->update($updateData);
 
+                if ($request->name === 'costo' && $solicitudData) {
+                    $valorAnterior = (string) ($solicitudData->costo ?? '');
+                    if ($valorAnterior !== (string) $value) {
+                        $this->registrarLogSolicitud(
+                            $request,
+                            $request->pk,
+                            $solicitudData->razon ?? null,
+                            'costo'
+                        );
+                    }
+                }
+
                 return response()->json(['success' => true]);
             }
 
             // Manejar el campo 'placa'
             if ($request->name === 'placa') {
+                $solicitudRegistro = DB::table('solicitudes')->where('id', $request->pk)->first();
+
                 DB::table('solicitudes')
                     ->where('id', $request->pk)
                     ->update([
@@ -3213,6 +3230,18 @@ class SolicitudController extends Controller
                         'asignado' => $usuarioSesion,           // usuario que asigna la placa
                         'fecha_placa' => Carbon::now('America/Bogota'),
                     ]);
+
+                if ($solicitudRegistro) {
+                    $placaAnterior = (string) ($solicitudRegistro->placa ?? '');
+                    if ($placaAnterior !== (string) $request->value) {
+                        $this->registrarLogSolicitud(
+                            $request,
+                            $request->pk,
+                            $solicitudRegistro->razon ?? null,
+                            'placa'
+                        );
+                    }
+                }
 
                 // Hook: aplicar cuotas pendientes de acuerdos de pago de esta placa
                 $this->aplicarCuotasPendientesPlaca($request->value, $request->pk);
@@ -3249,6 +3278,16 @@ class SolicitudController extends Controller
                         'razon' => $raw,
                     ]);
 
+                $manifiestoAnterior = (string) ($solicitud->razon ?? '');
+                if ($manifiestoAnterior !== $raw) {
+                    $this->registrarLogSolicitud(
+                        $request,
+                        $request->pk,
+                        $raw,
+                        'razon'
+                    );
+                }
+
                 return response()->json(['success' => true]);
             }
 
@@ -3259,6 +3298,22 @@ class SolicitudController extends Controller
 
             return response()->json(['success' => true]);
         }
+    }
+
+    private function registrarLogSolicitud(Request $request, $id, $manifiesto, string $campo): void
+    {
+        $fechaEvento = now()->utc();
+
+        DB::table('solicitudes_logs')->insert([
+            'solicitud_id' => $id,
+            'user_id' => auth()->id(),
+            'campo' => $campo,
+            'razon' => $manifiesto,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->header('User-Agent'),
+            'created_at' => $fechaEvento,
+            'updated_at' => $fechaEvento,
+        ]);
     }
 
     public function uploadSoporte(Request $request)
@@ -4553,12 +4608,21 @@ class SolicitudController extends Controller
     {
         $year = (int) $request->input('year', Carbon::now()->year);
         $month = (int) $request->input('month', Carbon::now()->month);
+        $buscar = trim((string) $request->input('buscar'));
 
-        $diarias = DB::table('logs')
+        $query = DB::table('logs')
             ->whereRaw('EXTRACT(YEAR FROM fecha_evento::timestamp) = ?', [$year])
-            ->whereRaw('EXTRACT(MONTH FROM fecha_evento::timestamp) = ?', [$month])
-            ->orderBy('fecha_evento', 'desc')
-            ->get();
+            ->whereRaw('EXTRACT(MONTH FROM fecha_evento::timestamp) = ?', [$month]);
+
+        if ($buscar !== '') {
+            $like = '%'.$buscar.'%';
+            $query->where(function ($q) use ($like) {
+                $q->whereRaw('id::text ILIKE ?', [$like])
+                    ->orWhere('manifiesto', 'ILIKE', $like);
+            });
+        }
+
+        $diarias = $query->orderBy('fecha_evento', 'desc')->get();
 
         $years = DB::table('logs')
             ->selectRaw('DISTINCT EXTRACT(YEAR FROM fecha_evento::timestamp) AS year')
@@ -4573,7 +4637,7 @@ class SolicitudController extends Controller
             ->pluck('month')
             ->map(fn ($m) => (int) $m);
 
-        return view('Solicitud.logs', compact('diarias', 'years', 'months', 'year', 'month'));
+        return view('Solicitud.logs', compact('diarias', 'years', 'months', 'year', 'month', 'buscar'));
     }
 
     public function aprobar(Request $request, $id)

@@ -15,7 +15,11 @@
                     <h4 class="card-title" style="margin-left: 10px;">LOGS</h4>
                 </div>
 
-                <form method="GET" action="{{ route('solicitud.logs') }}" class="d-flex">
+                <form method="GET" action="{{ route('solicitud.logs') }}" class="d-flex align-items-center">
+                    <input type="text" name="buscar" value="{{ $buscar ?? '' }}" class="form-control me-2"
+                        placeholder="Buscar por ID / NO SOLICITUD" style="width: 220px; font-size: 12px;">
+                    <button type="submit" class="btn btn-primary me-2"
+                        style="font-size: 12px; font-family: Titillium Web; font-weight: 700;">BUSCAR</button>
                     <!-- Select de Año -->
                     <select name="year" class="form-select me-2" onchange="this.form.submit()"  style="width: 80px;">
                         @foreach ($years as $availableYear)
@@ -40,6 +44,7 @@
                         $currentMonth = date('n');
                     @endphp                
                         <form action="{{ route('solicitud.log') }}" method="GET" class="d-flex">
+                            <input type="hidden" name="buscar" value="{{ $buscar ?? '' }}">
                             <select class="form-select" aria-label="Default select example" name="month" id="month">                                    
                                 @for($month = 1; $month <= $currentMonth; $month++)                                    
                                     <option value="{{ $month }}">{{ $months[$month] }}</option>

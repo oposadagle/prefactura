@@ -13,21 +13,31 @@ class LogsExport implements FromCollection, WithHeadings
      */
 
     protected $month;
+    protected $buscar;
 
-    public function __construct($month)
+    public function __construct($month, $buscar = '')
     {
         $this->month = $month;
+        $this->buscar = trim((string) $buscar);
     }
 
     public function collection()
     {
         $currentYear = date('Y');
-        return DB::table('logs')
+        $query = DB::table('logs')
             ->select('id', 'usuario', 'manifiesto', 'evento', 'fecha_evento', 'ip_address', 'user_agent')
-
             ->whereMonth('fecha_evento', $this->month)
-            ->whereYear('fecha_evento', $currentYear)
-            ->get();
+            ->whereYear('fecha_evento', $currentYear);
+
+        if ($this->buscar !== '') {
+            $like = '%'.$this->buscar.'%';
+            $query->where(function ($q) use ($like) {
+                $q->whereRaw('id::text ILIKE ?', [$like])
+                    ->orWhere('manifiesto', 'ILIKE', $like);
+            });
+        }
+
+        return $query->get();
     }
     public function headings(): array
     {
