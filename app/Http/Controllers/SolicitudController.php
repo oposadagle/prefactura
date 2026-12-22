@@ -2102,8 +2102,7 @@ class SolicitudController extends Controller
             'DISCOLPARTES S.A.S.',
             'DISTRIBUIDORA TOYOTA SAS',
             'DISTRIBUIDORA NISSAN S.A',
-            'ARMCOL S.A.S.',
-			'MAKITA COLOMBIA S.A.S.',
+            'ARMCOL S.A.S.',			
 			'EQUIPOS TOYAMA DE COLOMBIA SAS'
         ];
 
@@ -3010,8 +3009,7 @@ class SolicitudController extends Controller
                 'DISCOLPARTES S.A.S.',
                 'DISTRIBUIDORA TOYOTA SAS',
                 'DISTRIBUIDORA NISSAN S.A',
-                'ARMCOL S.A.S.',
-				'MAKITA COLOMBIA S.A.S.',
+                'ARMCOL S.A.S.',				
 				'EQUIPOS TOYAMA DE COLOMBIA SAS'
             ];
 
@@ -3191,8 +3189,7 @@ class SolicitudController extends Controller
                             'DISCOLPARTES S.A.S.',
                             'DISTRIBUIDORA TOYOTA SAS',
                             'DISTRIBUIDORA NISSAN S.A',
-                            'ARMCOL S.A.S.',
-							'MAKITA COLOMBIA S.A.S.',
+                            'ARMCOL S.A.S.',							
 							'EQUIPOS TOYAMA DE COLOMBIA SAS'
                         ];
 
