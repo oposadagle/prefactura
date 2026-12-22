@@ -33,6 +33,18 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class SolicitudController extends Controller
 {
+    private const USUARIOS_INFOESTATUS_COLUMNAS_LIMITADAS = [
+        'yesid.perea@glecolombia.com',
+        'paula.rubiano@glecolombia.com',
+    ];
+
+    private function usuarioVeInfoestatusCompleto(): bool
+    {
+        $email = strtolower((string) (auth()->user()?->email ?? ''));
+
+        return ! in_array($email, self::USUARIOS_INFOESTATUS_COLUMNAS_LIMITADAS, true);
+    }
+
     public function index()
     {
         $userName = Auth::user()->name;
@@ -1660,8 +1672,10 @@ class SolicitudController extends Controller
 
         $facturar = in_array($request->input('facturar'), ['SI', 'NO'], true) ? $request->input('facturar') : null;
 
+        $verInfoestatusCompleto = $this->usuarioVeInfoestatusCompleto();
+
         // Descargar usando el Export modificado
-        return Excel::download(new EstatusExport($year, $month, $facturar), $filename);
+        return Excel::download(new EstatusExport($year, $month, $facturar, $verInfoestatusCompleto), $filename);
     }
 
     public function prefacturas(Request $request)
@@ -1951,7 +1965,10 @@ class SolicitudController extends Controller
             $availableDates[$year][] = $month;
         }
 
-        $puedeEditarDestino = strtolower((string) (auth()->user()?->email ?? '')) === 'magaly.gil@glecolombia.com';
+        $emailUsuario = strtolower((string) (auth()->user()?->email ?? ''));
+        $verInfoestatusCompleto = $this->usuarioVeInfoestatusCompleto();
+
+        $puedeEditarDestino = $emailUsuario === 'magaly.gil@glecolombia.com';
         $municipiosOpciones = [];
 
         if ($puedeEditarDestino) {
@@ -1964,7 +1981,7 @@ class SolicitudController extends Controller
                 });
         }
 
-        return view('Solicitud.infoestatus', compact('diarias', 'servicios', 'autos', 'causales', 'availableDates', 'puedeEditarDestino', 'municipiosOpciones'));
+        return view('Solicitud.infoestatus', compact('diarias', 'servicios', 'autos', 'causales', 'availableDates', 'puedeEditarDestino', 'municipiosOpciones', 'verInfoestatusCompleto'));
     }
 
     public function congelado(Request $request)

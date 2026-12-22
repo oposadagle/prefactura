@@ -15,12 +15,14 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
     protected $year;
     protected $month;
     protected $facturar;
+    protected $columnasCompletas;
 
-    public function __construct($year, $month, $facturar = null)
+    public function __construct($year, $month, $facturar = null, $columnasCompletas = true)
     {
         $this->year = $year;
         $this->month = $month;
         $this->facturar = $facturar;
+        $this->columnasCompletas = $columnasCompletas;
     }
 
     public function query()
@@ -61,9 +63,22 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
             ->orderBy('ide');
     }
 
+    private function aplicarColumnasPermitidas(array $columnas): array
+    {
+        if ($this->columnasCompletas) {
+            return $columnas;
+        }
+
+        // ID .. CAUSAL+ (índices 0 a 23) y VALOR FACTURAR EN FLETE .. VALOR TOTAL_A COBRAR (51 a 59)
+        return array_merge(
+            array_slice($columnas, 0, 24),
+            array_slice($columnas, 51, 9)
+        );
+    }
+
     public function map($record): array
     {
-        return [
+        $columnas = [
             $record->id,
             $record->guia,
             $record->razon,
@@ -145,6 +160,8 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
             $record->fecha_saldo,
             $record->ffacturar
         ];
+
+        return $this->aplicarColumnasPermitidas($columnas);
     }
 
     public function batchSize(): int
@@ -154,7 +171,7 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
 
     public function headings(): array
     {
-        return [
+        $columnas = [
             'ID',
             'GUIA',
             'MANIFIESTO',
@@ -236,5 +253,7 @@ class EstatusExport implements FromQuery, WithHeadings, WithMapping
             'FECHA PAGO SALDO',
             'FECHA CONGELADO'
         ];
+
+        return $this->aplicarColumnasPermitidas($columnas);
     }
 }

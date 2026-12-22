@@ -274,6 +274,7 @@
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">PROVEEDORES</th>
                                 <th class="celdas" style="color: #C3FF93;border: 1px solid #0c213a;">FECHA CARGUE</th>
                                 <th class="celdas" style="color: #C3FF93;border: 1px solid #0c213a;">CAUSAL+</th>
+                                @if ($verInfoestatusCompleto ?? true)
                                 <th class="celdas" style="color: #F7E6AD;border: 1px solid #0c213a;">TIPO SERVICIO
                                 </th>
                                 <th class="celdas" style="color: #F7E6AD;border: 1px solid #0c213a;">NOTA SERVICIO
@@ -372,6 +373,7 @@
                                 <th class="      " style="color: #00FF9C;border: 1px solid #0c213a;">NOVEDADES</th>
                                 <th class="      " style="color: #00FF9C;border: 1px solid #0c213a;">DETALLE</th>
                                 <th class="      " style="color: #FF7D7D;border: 1px solid #0c213a;">FALTANTE</th>
+                                @endif
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR FACTURAR EN
                                     FLETE</th>
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">% FACTURAR SEGURO
@@ -388,6 +390,7 @@
                                     DEVOLUCION</th>
                                 <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR TOTAL_A
                                     COBRAR</th>
+                                @if ($verInfoestatusCompleto ?? true)
                                 <th class="celdas" style="color: #F0F3FF;border: 1px solid #0c213a;">UTILIDAD</th>
                                 <th class="celdas" style="color: #F0F3FF;border: 1px solid #0c213a;">RENTABILIDAD</th>
                                 <th class="celdas" style="color: #B6FFFA;border: 1px solid #0c213a;"><i
@@ -409,6 +412,7 @@
                                     <th class="celdas" style="color: #FFACAC;border: 1px solid #0c213a;">FECHA PAGO SALDO
                                     </th>
                                 @endcan
+                                @endif
                             </tr>
                         </thead>
                         <tbody style="font-size: 12px;font-family: Titillium Web;">
@@ -606,6 +610,7 @@
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ $diario->causal_mas }}</td>
                                     @endif
+                                    @if ($verInfoestatusCompleto ?? true)
                                     @if ($diario->facturar == 'NO')
                                         @can('nuevos.costos')
                                             <td class="celdas"
@@ -1091,6 +1096,7 @@
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ $diario->es_principal ? number_format($diario->total_faltante, 0, ',', '.') : '' }}
                                     </td>
+                                    @endif
                                     @if ($diario->facturar == 'NO')
                                         @can('nuevos.costos')
                                             <td class="celdas"
@@ -1180,6 +1186,7 @@
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ number_format($diario->valor_cobrar, 0, ',', '.') }}</td>
+                                        @if ($verInfoestatusCompleto ?? true)
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ number_format($diario->utilidad, 0, ',', '.') }}</td>
@@ -1227,6 +1234,7 @@
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ $diario->ffacturar }}</td>
+                                        @endif
                                     @else
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
@@ -1256,6 +1264,7 @@
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ number_format($diario->valor_cobrar, 0, ',', '.') }}</td>
+                                        @if ($verInfoestatusCompleto ?? true)
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ number_format($diario->utilidad, 0, ',', '.') }}</td>
@@ -1293,7 +1302,9 @@
                                         <td class="celdas"
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                             {{ $diario->ffacturar }}</td>
+                                        @endif
                                     @endcan
+                                    @if ($verInfoestatusCompleto ?? true)
                                     @can('egresos')
                                         <td
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;font-size: 11px;">
@@ -1324,6 +1335,7 @@
                                             style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;font-size: 11px;">
                                             {{ $diario->fecha_saldo }}</td>
                                     @endcan
+                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>
