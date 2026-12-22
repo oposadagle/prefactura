@@ -165,8 +165,6 @@
                                 <th class="celdas" style="color: #FF7D7D;border: 1px solid #0c213a;">MANIFIESTO</th>
                                 <th class="celdas" style="color: #FF7D7D;border: 1px solid #0c213a;">REMESA</th>
                                 <th class="celdas" style="color: #FF7D7D;border: 1px solid #0c213a;">RADICADO</th>
-                                <th class="celdas" style="color: #FF7D7D;border: 1px solid #0c213a;">TIPO SERVICIO
-                                </th>
                                 <th class="celdas" style="color: #C4F4FF;border: 1px solid #0c213a;">NIT</th>
                                 <th class="celdas" style="color: #C4F4FF;border: 1px solid #0c213a;">CLIENTE</th>
                                 <th class="celdas" style="color: #C4F4FF;border: 1px solid #0c213a;">ORIGEN</th>
@@ -177,20 +175,34 @@
                                 <th class="celdas" style="color: #C4F4FF;border: 1px solid #0c213a;">DIRECCION</th>
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">PIEZAS</th>
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">PESO</th>
+                                <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">VALOR DECLARADO
+                                </th>
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">TIPO VEHICULO
                                 </th>
+                                <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">TIPO CARROCERIA
+                                </th>
                                 <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">PLACA</th>
-                                <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">FECHA CARGUE</th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR EN FLETE
+                                <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">CONDUCTOR</th>
+                                <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">PAGAR A:</th>
+                                <th class="celdas" style="color: #FFDB00;border: 1px solid #0c213a;">PROVEEDORES</th>
+                                <th class="celdas" style="color: #C3FF93;border: 1px solid #0c213a;">FECHA CARGUE</th>
+                                <th class="celdas" style="color: #C3FF93;border: 1px solid #0c213a;">CAUSAL+</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR FACTURAR EN
+                                    FLETE</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">% FACTURAR SEGURO
                                 </th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR SOBRE
-                                    COSTOS</th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR COSTO
-                                    MANEJO</th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR SERVICIOS
-                                    COMP.</th>
-                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR POR COBRAR
-                                </th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR COBRAR_EN
+                                    SEGURO</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR CARGUE Y
+                                    DESCARGUE</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR ESCOLTA</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR CANDADO
+                                    SATELITAL</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR STANDBY</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">DESPLAZAMIENTO Y-O
+                                    DEVOLUCION</th>
+                                <th class="      " style="color: #C3FF93;border: 1px solid #0c213a;">VALOR TOTAL_A
+                                    COBRAR</th>
                                 <th class="      " style="color: #F0F3FF;border: 1px solid #0c213a;">NOTA SERVICIO
                                 </th>
                                 <th class="celdas" style="color: #F0F3FF;border: 1px solid #0c213a;">FRECUENCIA</th>
@@ -226,9 +238,6 @@
                                         {{ strToUpper($diario->radicado) }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
-                                        {{ strToUpper($diario->tipo_servicio) }}</td>
-                                    <td class="celdas"
-                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ $diario->nit }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
@@ -254,9 +263,15 @@
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ $diario->peso }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ number_format($diario->valor_declarado, 0, ',', '.') }}</td>
                                     <td class="      "
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ strToUpper($diario->tipo_vehiculo) }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ strToUpper($diario->carroceria) }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         @php
@@ -266,19 +281,43 @@
                                     </td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ $diario->conductor }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ $diario->asociado }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ $diario->proveedores }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ $diario->fecha_cargue }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ $diario->causal_mas }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ number_format($diario->valor_cliente, 0, ',', '.') }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ $diario->monto_seguro }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ number_format($diario->seguro_03, 0, ',', '.') }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ number_format($diario->valor_sobrecosto, 0, ',', '.') }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
-                                        {{ number_format($diario->valor_manejo, 0, ',', '.') }}</td>
+                                        {{ number_format($diario->valor_servicios, 0, ',', '.') }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
-                                        {{ number_format($diario->valor_servicios, 0, ',', '.') }}</td>
+                                        {{ number_format($diario->valor_candado_satelital, 0, ',', '.') }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ number_format($diario->valor_standby, 0, ',', '.') }}</td>
+                                    <td class="celdas"
+                                        style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ number_format($diario->valor_desplazamiento_devolucion, 0, ',', '.') }}</td>
                                     <td class="celdas"
                                         style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         {{ number_format($diario->valor_cobrar, 0, ',', '.') }}</td>
@@ -437,13 +476,13 @@
             var fechaSiigo = $('#fecha-siigo-filter').val();
 
             // Filtros personalizados
-            table.column(8).search(cliente); // Columna de cliente
-            table.columns(18).search(''); // Limpiar búsqueda en fecha cargue
+            table.column(7).search(cliente); // Columna de cliente
+            table.columns(22).search(''); // Limpiar búsqueda en fecha cargue
 
             // Filtro de rango de fechas
             if (fechaInicial || fechaFinal) {
                 $.fn.dataTable.ext.search.push(function(settings, data) {
-                    var fechaCargue = data[18]; // Índice de la columna de fecha cargue
+                    var fechaCargue = data[22]; // Índice de la columna de fecha cargue
                     if (!fechaCargue) return false;
 
                     var fechaCargueDate = new Date(fechaCargue);
@@ -461,7 +500,7 @@
             }
 
             // Filtro de Fecha SIIGO
-            table.column(27).search(fechaSiigo === 'no' ? '.+' : fechaSiigo === 'si' ? '^$' : '', true,
+            table.column(38).search(fechaSiigo === 'no' ? '.+' : fechaSiigo === 'si' ? '^$' : '', true,
                 false);
 
             table.draw();

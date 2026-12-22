@@ -28,19 +28,14 @@ class PrefacturasExportOriginal implements FromQuery, WithHeadings, WithMapping
 
         return DB::table('infoestatus')
             ->select(
-                'id', 'guia', 'razon', 'remesa', 'radicado', 'tipo_servicio',
-                'fecha_solicitud', 'nit', 'cliente', 'origen', 'destino',
-                'documento_cliente', 'destinatario', 'direccion', 'piezas',
-                'peso', 'valor_declarado', 'seguro_03', 'tipo_vehiculo',
-                'placa', 'conductor', 'asociado', 'proveedores',
-                'fecha_cargue', 'causal', 'causal_mas', 'costo_flete',
-                'costo_cardes', 'costo_auxiliar', 'costo_standby',
-                'costo_montacarga', 'costo_escolta', 'costo_cs',
-                'costo_monitoreo', 'costo_estudio', 'costo_prorateo',
-                'costo_ampoliza', 'sobrecosto_op', 'costo_total',
-                'seguros', 'valor_cliente', 'valor_sobrecosto',
-                'valor_manejo', 'valor_servicios', 'valor_cobrar',
-                'facturar', 'factura_siigo', 'fecha_siigo'
+                'id', 'guia', 'razon', 'remesa', 'radicado', 'nit', 'cliente',
+                'origen', 'destino', 'documento_cliente', 'destinatario', 'direccion',
+                'piezas', 'peso', 'valor_declarado', 'tipo_vehiculo', 'carroceria',
+                'placa', 'conductor', 'asociado', 'proveedores', 'fecha_cargue',
+                'causal_mas', 'valor_cliente', 'monto_seguro', 'seguro_03',
+                'valor_sobrecosto', 'valor_servicios', 'valor_candado_satelital',
+                'valor_standby', 'valor_desplazamiento_devolucion', 'valor_cobrar',
+                'nota_servicio', 'frecuencia', 'fecha_cierre', 'factura_siigo', 'fecha_siigo'
             )
             ->whereBetween('fecha_cargue', [$startDate, $endDate])
             ->where('facturar', 'SI')
@@ -54,7 +49,6 @@ class PrefacturasExportOriginal implements FromQuery, WithHeadings, WithMapping
     public function map($record): array
     {
         $record->valor_cobrar = round($record->valor_cobrar ?? 0);
-        $record->utilidad = round($record->utilidad ?? 0);
 
         return [
             $record->id,
@@ -62,8 +56,6 @@ class PrefacturasExportOriginal implements FromQuery, WithHeadings, WithMapping
             $record->razon,
             $record->remesa,
             $record->radicado,
-            $record->tipo_servicio,
-            $record->fecha_solicitud,
             $record->nit,
             $record->cliente,
             $record->origen,
@@ -74,38 +66,52 @@ class PrefacturasExportOriginal implements FromQuery, WithHeadings, WithMapping
             $record->piezas,
             $record->peso,
             $record->valor_declarado,
-            $record->seguro_03,
             $record->tipo_vehiculo,
+            $record->carroceria,
             $record->placa,
             $record->conductor,
             $record->asociado,
             $record->proveedores,
             $record->fecha_cargue,
-            $record->causal,
             $record->causal_mas,
-            $record->costo_flete,
-            $record->costo_cardes,
-            $record->costo_auxiliar,
-            $record->costo_standby,
-            $record->costo_montacarga,
-            $record->costo_escolta,
-            $record->costo_cs,
-            $record->costo_monitoreo,
-            $record->costo_estudio,
-            $record->costo_prorateo,
-            $record->costo_ampoliza,
-            $record->sobrecosto_op,
-            $record->costo_total,
-            $record->seguros,
             $record->valor_cliente,
+            $record->monto_seguro,
+            $record->seguro_03,
             $record->valor_sobrecosto,
-            $record->valor_manejo,
             $record->valor_servicios,
+            $record->valor_candado_satelital,
+            $record->valor_standby,
+            $record->valor_desplazamiento_devolucion,
             $record->valor_cobrar,
-            $record->facturar,
+            $record->nota_servicio,
+            $record->frecuencia,
+            $record->fecha_cierre,
+            $this->calcularAlertaFacturacion($record),
             $record->factura_siigo,
-            $record->fecha_siigo
+            $record->fecha_siigo,
         ];
+    }
+
+    private function calcularAlertaFacturacion($record): string
+    {
+        $fechaCierre = (int) ($record->fecha_cierre ?? 0);
+        $diaActual = now()->day;
+        $facturaSiigo = $record->factura_siigo;
+
+        if ($fechaCierre == 0) {
+            return 'SIN FECHA DE CIERRE';
+        }
+        if ($diaActual < $fechaCierre - 2) {
+            return 'AL DIA';
+        }
+        if (($diaActual == $fechaCierre - 1 || $diaActual == $fechaCierre - 2) && empty($facturaSiigo)) {
+            return 'PROXIMO A CERRAR';
+        }
+        if ($diaActual >= $fechaCierre && empty($facturaSiigo)) {
+            return 'VENCIDO';
+        }
+
+        return '';
     }
 
     public function batchSize(): int
@@ -116,19 +122,15 @@ class PrefacturasExportOriginal implements FromQuery, WithHeadings, WithMapping
     public function headings(): array
     {
         return [
-            'ID', 'GUIA', 'MANIFIESTO', 'REMESA', 'RADICADO', 'TIPO SERVICIO',
-            'FECHA SOLICITUD', 'NIT', 'CLIENTE', 'ORIGEN', 'DESTINO',
-            'DOCUMENTO CLIENTE', 'DESTINATARIO', 'DIRECCION', 'PIEZAS',
-            'PESO', 'VALOR DECLARADO', 'SEGURO 0.3', 'TIPO VEHICULO',
-            'PLACA', 'CONDUCTOR', 'PAGAR A', 'PROVEEDORES', 'FECHA CARGUE',
-            'CAUSAL', 'CAUSALMAS', 'COSTO DE FLETE', 'COSTO CARGUE Y DESCARGUE',
-            'COSTO AUXILIAR', 'COSTO STAND BY', 'COSTO MONTACARGAS',
-            'COSTO ESCOLTA', 'COSTO CANDADO SATELITAL', 'COSTO MONITOREO',
-            'COSTO ESTUDIO SEGURIDAD', 'COSTO PRORATEO POLIZA',
-            'COSTO AMPLIACION POLIZA', 'SOBRECOSTOS TRANSPORTADORA',
-            'COSTO TOTAL', 'SEGUROS', 'VALOR EN FLETE', 'VALOR SOBRE COSTOS',
-            'VALOR COSTO MANEJO', 'VALOR SERVICIOS COMP.', 'VALOR POR COBRAR',
-            'CONGELADO', 'FACTURA SIIGO', 'FECHA SIIGO'
+            'ID', 'GUIA', 'MANIFIESTO', 'REMESA', 'RADICADO', 'NIT', 'CLIENTE',
+            'ORIGEN', 'DESTINO', 'DOCUMENTO CLIENTE', 'DESTINATARIO', 'DIRECCION',
+            'PIEZAS', 'PESO', 'VALOR DECLARADO', 'TIPO VEHICULO', 'TIPO CARROCERIA',
+            'PLACA', 'CONDUCTOR', 'PAGAR A:', 'PROVEEDORES', 'FECHA CARGUE', 'CAUSAL+',
+            'VALOR FACTURAR EN FLETE', '% FACTURAR SEGURO', 'VALOR COBRAR_EN SEGURO',
+            'VALOR CARGUE Y DESCARGUE', 'VALOR ESCOLTA', 'VALOR CANDADO SATELITAL',
+            'VALOR STANDBY', 'DESPLAZAMIENTO Y-O DEVOLUCION', 'VALOR TOTAL_A COBRAR',
+            'NOTA SERVICIO', 'FRECUENCIA', 'FECHA_CIERRE', 'ALERTA FACTURACION',
+            'FACTURA_SIIGO', 'FECHA_SIIGO',
         ];
     }
 }

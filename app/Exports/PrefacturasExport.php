@@ -27,17 +27,20 @@ class PrefacturasExport implements FromCollection, WithHeadings
 
         $records = DB::table('infoestatus')
             ->select(
-                'guia', 'razon', 'remesa', 'radicado', 'tipo_servicio',
-                'cliente', 'origen', 'destino',
-                'documento_cliente', 'destinatario', 'direccion', 'piezas',
-                'peso', 'valor_declarado', 'tipo_vehiculo',
-                'placa', 'conductor', 'asociado', 'proveedores',
-                'fecha_cargue', 'causal', 'causal_mas', 'valor_cobrar'
+                'id', 'guia', 'razon', 'remesa', 'radicado', 'nit', 'cliente',
+                'origen', 'destino', 'documento_cliente', 'destinatario', 'direccion',
+                'piezas', 'peso', 'valor_declarado', 'tipo_vehiculo', 'carroceria',
+                'placa', 'conductor', 'asociado', 'proveedores', 'fecha_cargue',
+                'causal_mas', 'valor_cliente', 'monto_seguro', 'seguro_03',
+                'valor_sobrecosto', 'valor_servicios', 'valor_candado_satelital',
+                'valor_standby', 'valor_desplazamiento_devolucion', 'valor_cobrar',
+                'nota_servicio', 'frecuencia', 'fecha_cierre', 'factura_siigo', 'fecha_siigo'
             )
             ->whereBetween('fecha_cargue', [$startDate, $endDate])
             ->where('facturar', 'SI')
             ->orderBy('fecha_cargue', 'asc')
             ->orderBy('id', 'asc')
+            ->orderBy('ide', 'asc')
             ->get();
 
         $rows = collect();
@@ -47,15 +50,20 @@ class PrefacturasExport implements FromCollection, WithHeadings
             $remesas = preg_split('/[\s-]+/', $record->remesa ?? '', -1, PREG_SPLIT_NO_EMPTY);
 
             $count = max(count($radicados), count($remesas));
+            if ($count < 1) {
+                $count = 1;
+            }
             $valorCobrar = round(($record->valor_cobrar ?? 0) / $count);
+            $alertaFacturacion = $this->calcularAlertaFacturacion($record);
 
             for ($i = 0; $i < $count; $i++) {
                 $rows->push([
+                    $record->id,
                     $record->guia,
                     $record->razon,
                     $remesas[$i] ?? '',
                     $radicados[$i] ?? '',
-                    $record->tipo_servicio,
+                    $record->nit,
                     $record->cliente,
                     $record->origen,
                     $record->destino,
@@ -66,14 +74,28 @@ class PrefacturasExport implements FromCollection, WithHeadings
                     $record->peso,
                     $record->valor_declarado,
                     $record->tipo_vehiculo,
+                    $record->carroceria,
                     $record->placa,
                     $record->conductor,
                     $record->asociado,
                     $record->proveedores,
                     $record->fecha_cargue,
-                    $record->causal,
                     $record->causal_mas,
+                    $record->valor_cliente,
+                    $record->monto_seguro,
+                    $record->seguro_03,
+                    $record->valor_sobrecosto,
+                    $record->valor_servicios,
+                    $record->valor_candado_satelital,
+                    $record->valor_standby,
+                    $record->valor_desplazamiento_devolucion,
                     $valorCobrar,
+                    $record->nota_servicio,
+                    $record->frecuencia,
+                    $record->fecha_cierre,
+                    $alertaFacturacion,
+                    $record->factura_siigo,
+                    $record->fecha_siigo,
                 ]);
             }
         }
@@ -81,15 +103,40 @@ class PrefacturasExport implements FromCollection, WithHeadings
         return $rows;
     }
 
+    private function calcularAlertaFacturacion($record): string
+    {
+        $fechaCierre = (int) ($record->fecha_cierre ?? 0);
+        $diaActual = now()->day;
+        $facturaSiigo = $record->factura_siigo;
+
+        if ($fechaCierre == 0) {
+            return 'SIN FECHA DE CIERRE';
+        }
+        if ($diaActual < $fechaCierre - 2) {
+            return 'AL DIA';
+        }
+        if (($diaActual == $fechaCierre - 1 || $diaActual == $fechaCierre - 2) && empty($facturaSiigo)) {
+            return 'PROXIMO A CERRAR';
+        }
+        if ($diaActual >= $fechaCierre && empty($facturaSiigo)) {
+            return 'VENCIDO';
+        }
+
+        return '';
+    }
+
     public function headings(): array
     {
         return [
-            'GUIA', 'MANIFIESTO', 'REMESA', 'RADICADO', 'TIPO SERVICIO',
-            'CLIENTE', 'ORIGEN', 'DESTINO',
-            'DOCUMENTO CLIENTE', 'DESTINATARIO', 'DIRECCION', 'PIEZAS',
-            'PESO', 'VALOR DECLARADO', 'TIPO VEHICULO',
-            'PLACA', 'CONDUCTOR', 'PAGAR A', 'PROVEEDORES', 'FECHA CARGUE',
-            'CAUSAL', 'CAUSALMAS', 'VALOR POR COBRAR'
+            'ID', 'GUIA', 'MANIFIESTO', 'REMESA', 'RADICADO', 'NIT', 'CLIENTE',
+            'ORIGEN', 'DESTINO', 'DOCUMENTO CLIENTE', 'DESTINATARIO', 'DIRECCION',
+            'PIEZAS', 'PESO', 'VALOR DECLARADO', 'TIPO VEHICULO', 'TIPO CARROCERIA',
+            'PLACA', 'CONDUCTOR', 'PAGAR A:', 'PROVEEDORES', 'FECHA CARGUE', 'CAUSAL+',
+            'VALOR FACTURAR EN FLETE', '% FACTURAR SEGURO', 'VALOR COBRAR_EN SEGURO',
+            'VALOR CARGUE Y DESCARGUE', 'VALOR ESCOLTA', 'VALOR CANDADO SATELITAL',
+            'VALOR STANDBY', 'DESPLAZAMIENTO Y-O DEVOLUCION', 'VALOR TOTAL_A COBRAR',
+            'NOTA SERVICIO', 'FRECUENCIA', 'FECHA_CIERRE', 'ALERTA FACTURACION',
+            'FACTURA_SIIGO', 'FECHA_SIIGO',
         ];
     }
 }
