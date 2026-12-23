@@ -45,10 +45,18 @@ class SolicitudController extends Controller
         return ! in_array($email, self::USUARIOS_INFOESTATUS_COLUMNAS_LIMITADAS, true);
     }
 
+    private function usuarioCostoFleteSoloLectura(): bool
+    {
+        return strtolower((string) (auth()->user()?->email ?? '')) === 'magaly.gil@glecolombia.com';
+    }
+
     public function index()
     {
         $userName = Auth::user()->name;
         $soloLectura = auth()->user()->hasRole('Control trafico');
+        $verCostoFleteSoloLectura = $this->usuarioCostoFleteSoloLectura()
+            && ! auth()->user()->can('costos')
+            && ! auth()->user()->can('solicitud.despacho');
         $actual = Carbon::now('America/Bogota');
         $vehiculos = DB::table('vehiculares')->where('estado', 'ACTIVO')->where('especificacion', '>', 0)->get();
         $placasConFaltante = DB::table('novedades')
@@ -181,7 +189,7 @@ class SolicitudController extends Controller
             $diario->tiene_viaje_cancelado = in_array($diario->id, $viajeCanceladoIds);
         }
 
-        return view('Solicitud.index', compact('vehiculos', 'placas', 'medios', 'diarias', 'userName', 'soloLectura', 'actual', 'clientes', 'estados', 'radicados', 'pagos', 'cargues', 'descargues', 'matriculas', 'manifiestos', 'sucursales', 'tipos', 'types', 'municipios', 'places', 'ciudades', 'trayectos', 'licencias', 'festivos', 'regionales'));
+        return view('Solicitud.index', compact('vehiculos', 'placas', 'medios', 'diarias', 'userName', 'soloLectura', 'actual', 'clientes', 'estados', 'radicados', 'pagos', 'cargues', 'descargues', 'matriculas', 'manifiestos', 'sucursales', 'tipos', 'types', 'municipios', 'places', 'ciudades', 'trayectos', 'licencias', 'festivos', 'regionales', 'verCostoFleteSoloLectura'));
     }
 
     public function trafico()
@@ -3156,6 +3164,13 @@ class SolicitudController extends Controller
             $usuarioSesion = auth()->user()->name; // Ajusta seg├║n tu modelo de usuario
 
             // Definir los campos num├®ricos que requieren limpieza de puntos
+            if ($request->name === 'costo' && $this->usuarioCostoFleteSoloLectura()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene permiso para modificar el costo flete.',
+                ], 403);
+            }
+
             $camposNumericos = ['costo', 'cargaone', 'cargatwo', 'standby', 'costo_desplazamiento', 'deducciones'];
 
             // Manejar campos numricos
