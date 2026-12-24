@@ -115,6 +115,9 @@
                                 @can('costos')
                                 <th class="celdas" style="color: #FFAF61;border: 1px solid #0c213a;">COSTO FLETE</th>
                                 @endcan
+                                @if ($verCostoFleteSoloLectura ?? false)
+                                <th class="celdas" style="color: #FFAF61;border: 1px solid #0c213a;">COSTO FLETE</th>
+                                @endif
                                 <th class="celdas" style="color: #F0FFDF;border: 1px solid #0c213a;">$ CARGUE</th>
                                 <th class="celdas" style="color: #F0FFDF;border: 1px solid #0c213a;">$ DESCARGUE</th>
                                 <th class="celdas" style="color: #F0FFDF;border: 1px solid #0c213a;">$ STANDBY</th>
@@ -242,6 +245,11 @@
                                         </a>
                                     </td>
                                     @endcan
+                                    @if ($verCostoFleteSoloLectura ?? false)
+                                    <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                        {{ number_format($diario->costo, 0, ',', '.') }}
+                                    </td>
+                                    @endif
                                     <td class="celdas" style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
                                         @can('originar')
                                             @if ($puedeEditarFinancieros)

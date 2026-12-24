@@ -1799,8 +1799,11 @@ class SolicitudController extends Controller
             ->map(fn ($m) => (int) $m);
 
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
+        $verCostoFleteSoloLectura = $this->usuarioCostoFleteSoloLectura()
+            && ! auth()->user()->can('costos')
+            && ! auth()->user()->can('solicitud.despacho');
 
-        return view('Solicitud.historico', compact('diarias', 'years', 'months', 'year', 'month', 'festivos'));
+        return view('Solicitud.historico', compact('diarias', 'years', 'months', 'year', 'month', 'festivos', 'verCostoFleteSoloLectura'));
     }
 
     public function prefactura(Request $request)
