@@ -1912,6 +1912,7 @@ class SolicitudController extends Controller
                     'AUXILIARES',
                     'PUNTO NO CARGADO',
                     'TRANSBORDO',
+                    'TIPOLOGIA DE VEHICULO',
                     'AVERIA',
                     'DAÑO A TERCEROS',
                     'ESCOLTA Y CANDADO SATELITAL',
@@ -4057,7 +4058,7 @@ class SolicitudController extends Controller
                 'updated_at' => $ahora,
             ]);
 
-            $accionesCosto = ['AUXILIARES', 'PUNTO NO CARGADO', 'TRANSBORDO'];
+            $accionesCosto = ['AUXILIARES', 'PUNTO NO CARGADO', 'TRANSBORDO', 'TIPOLOGIA DE VEHICULO'];
             $accionesSumaCosto = ['PUNTO ADICIONAL'];
             $accionesSaldo = ['AVERIA', 'DAÑO A TERCEROS', 'ESCOLTA Y CANDADO SATELITAL', 'HURTO', 'PENALIZACIONES'];
 

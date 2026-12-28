@@ -748,6 +748,7 @@
                             <option value="PENDIENTES">PENDIENTES</option>
                             <option value="PUNTO ADICIONAL">PUNTO ADICIONAL</option>
                             <option value="PUNTO NO CARGADO">PUNTO NO CARGADO</option>
+                            <option value="TIPOLOGIA DE VEHICULO">TIPOLOGIA DE VEHICULO</option>
                             <option value="TRANSBORDO">TRANSBORDO</option>
                             <option value="VIAJE CANCELADO">VIAJE CANCELADO</option>
                         </select>

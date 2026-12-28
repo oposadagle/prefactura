@@ -3,6 +3,7 @@
 > Documento de handoff para continuar en una próxima sesión.
 > Aplicación: Laravel + PostgreSQL.
 > Vistas principales involucradas: `/solicitud`, `/anticipos`, `/anticipo`, `/saldos`, `/historico-pagos`, `/congelado`, `/historico`, `/infoestatus`, `/vehiculo`.
+> Documentación funcional de los tipos de novedad: `DOCUMENTACION_NOVEDADES.md`.
 
 ---
 
@@ -53,6 +54,7 @@ Definidos en `SolicitudController@guardarNovedad`.
 | AUXILIARES | costo (resta) | resta a `solicitudes.costo`; excedente → faltante |
 | PUNTO NO CARGADO | costo (resta) | resta a `costo`; excedente → faltante |
 | TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante |
+| TIPOLOGIA DE VEHICULO | costo (resta) | **nuevo** — resta a `costo`; excedente → faltante; permite observación en `nota` |
 | PUNTO ADICIONAL | costo (suma) | suma a `costo` |
 | AVERIA | saldo (resta) | excedente sobre `valor_saldo` → faltante |
 | DAÑO A TERCEROS | saldo (resta) | igual |
