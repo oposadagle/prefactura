@@ -243,13 +243,20 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
 - **Efecto en costo/saldo** (igual que AUXILIARES):
   - Pago pendiente: resta de `solicitudes.costo`; excedente → `valor_faltante`.
   - Pago completo: todo a `valor_faltante`, sin tocar `costo`.
-- **`CONSIGNACION TOTAL`** (reglas implementadas por ahora):
+- **`CONSIGNACION TOTAL`**:
   - Se usa cuando el conductor devuelve todo el dinero.
   - **Valor obligatorio y mayor a 0**.
   - **Soporte PDF obligatorio** (archivo de consignación).
   - **Nota no obligatoria**.
   - Al guardarse, el registro queda habilitado en `/solicitud` para aplicar la **anulación** (botón ANULAR).
-- Los otros subtipos (`CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`) se guardan en `clase_novedad` pero por ahora no tienen validaciones ni lógica adicional específica.
+- **`CONSIGNACION PARCIAL`**:
+  - **Valor mayor a 0**, **Faltante mayor a 0**, **observación (nota) obligatoria** y **soporte PDF obligatorio**.
+  - Aparece el campo **Faltante** debajo de Valor. Al escribir el faltante se carga la lista de **saldos pendientes de la misma placa** (los visibles en `/saldos`: `confirmado = 'AC'`, `pago_completo = 'NO'`, paytype de saldo, no anulados) con dos columnas: **MANIFIESTO** (con checkbox) y **SALDO TOTAL**.
+  - Se pueden seleccionar varios manifiestos (`saldos_ids[]`). Al guardar, por cada saldo seleccionado se crea una novedad **`DESCUENTO`** en ese manifiesto (con `manifiesto_origen` = manifiesto que origina el transbordo) por el monto necesario hasta cubrir el faltante.
+  - Si el descuento cubre todo el SALDO TOTAL del manifiesto seleccionado, ese saldo se confirma automáticamente (`confirmado = 'SI'`, `fecha_pago_saldo`, `nota_ps = 'DESCUENTO AUTOMATICO'`); si queda saldo, permanece en `/saldos` con el nuevo saldo.
+  - Lo que el faltante no alcance a cubrir (o si no se seleccionan saldos) queda en `novedades.valor_faltante` del TRANSBORDO → bloquea la placa hasta un `ACUERDO DE PAGO`.
+  - También habilita el botón **ANULAR** del registro en `/solicitud`.
+- Los subtipos `SIN DEVOLUCION` y `COSTO POR TRAMO` se guardan en `clase_novedad` pero por ahora no tienen validaciones ni lógica adicional específica.
 
 ### 3.11 VIAJE CANCELADO
 
@@ -337,7 +344,7 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
 
 ## 8. Anulación de servicios (estado ANULADO)
 
-- **Habilitación:** en `/solicitud` (Registros activos) existe la columna **ANULAR** (color `#45f0df`, ícono `far fa-window-close`). El botón está deshabilitado por defecto y se habilita únicamente si el registro tiene una novedad `TRANSBORDO` con `clase_novedad = 'CONSIGNACION TOTAL'`.
+- **Habilitación:** en `/solicitud` (Registros activos) existe la columna **ANULAR** (color `#45f0df`, ícono `far fa-window-close`). El botón está deshabilitado por defecto y se habilita únicamente si el registro tiene una novedad `TRANSBORDO` con `clase_novedad = 'CONSIGNACION TOTAL'` o `'CONSIGNACION PARCIAL'`.
 - **Modal:** campo **NOTA ANULACION** obligatorio.
 - **Al guardar** (`PUT /solicitud/{id}/anular` → `SolicitudController@anular`):
   - `solicitudes.anuluser` = usuario autenticado.

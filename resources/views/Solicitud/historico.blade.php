@@ -769,6 +769,28 @@
                             <label>Valor</label>
                         </div>
 
+                        <div class="form-floating mb-3" id="divFaltanteTransbordo" style="display: none;">
+                            <input type="text" class="form-control" id="novedad_faltante_transbordo_display" placeholder="Faltante">
+                            <input type="hidden" id="novedad_faltante_transbordo" name="faltante_transbordo">
+                            <label>Faltante</label>
+                        </div>
+
+                        <div id="divSaldosPendientesTransbordo" class="mb-3" style="display: none;">
+                            <label class="form-label" style="font-size: 13px;">Saldos pendientes de la placa para descontar el faltante</label>
+                            <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead class="table-dark" style="font-size: 11px;">
+                                        <tr>
+                                            <th style="color: #FFAF61;">MANIFIESTO</th>
+                                            <th style="color: #FFAF61; text-align: right;">SALDO TOTAL</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodySaldosPendientesTransbordo"></tbody>
+                                </table>
+                            </div>
+                            <small class="text-muted d-block mt-1" id="resumenSaldosTransbordo"></small>
+                        </div>
+
                         <div class="form-floating mb-3" id="divCuotas" style="display: none;">
                             <input type="number" class="form-control" id="novedad_cuotas" name="cuotas" placeholder="Cuotas" min="0" max="3">
                             <label>Cuotas</label>
@@ -802,6 +824,51 @@
 
 <script>
     $(document).ready(function() {
+        var saldosTransbordoListos = false;
+
+        function actualizarResumenSaldosTransbordo() {
+            var totalSeleccionado = 0;
+            $('#tbodySaldosPendientesTransbordo .chk-saldo-transbordo:checked').each(function() {
+                totalSeleccionado += parseInt($(this).data('saldo')) || 0;
+            });
+            var faltanteTxt = $('#novedad_faltante_transbordo_display').val() || '0';
+            if ($('#tbodySaldosPendientesTransbordo .chk-saldo-transbordo').length > 0) {
+                $('#resumenSaldosTransbordo').text('Seleccionado: $' + totalSeleccionado.toLocaleString('es-CO') + ' | Faltante: $' + faltanteTxt);
+            }
+        }
+
+        function cargarSaldosPendientesTransbordo() {
+            var ide = $('#novedad_ide').val();
+            if (!ide) return;
+            saldosTransbordoListos = true;
+            var tbody = $('#tbodySaldosPendientesTransbordo');
+            tbody.html('<tr><td colspan="2" class="text-center">Cargando...</td></tr>');
+            $('#divSaldosPendientesTransbordo').show();
+
+            $.get('{{ url("solicitud") }}/' + ide + '/saldos-pendientes', function(data) {
+                var html = '';
+                if (!data || data.length === 0) {
+                    html = '<tr><td colspan="2" class="text-center">No hay saldos pendientes de esta placa.</td></tr>';
+                } else {
+                    data.forEach(function(s) {
+                        html += '<tr>' +
+                            '<td><input type="checkbox" class="form-check-input chk-saldo-transbordo" name="saldos_ids[]" value="' + s.id + '" data-saldo="' + s.saldo_total + '"> ' + s.manifiesto + '</td>' +
+                            '<td style="text-align: right;">' + parseInt(s.saldo_total, 10).toLocaleString('es-CO') + '</td>' +
+                            '</tr>';
+                    });
+                }
+                tbody.html(html);
+                actualizarResumenSaldosTransbordo();
+            }).fail(function() {
+                saldosTransbordoListos = false;
+                tbody.html('<tr><td colspan="2" class="text-center text-danger">Error al cargar los saldos.</td></tr>');
+            });
+        }
+
+        $(document).on('change', '.chk-saldo-transbordo', function() {
+            actualizarResumenSaldosTransbordo();
+        });
+
         $('.btn-novedad').click(function() {
             if ($(this).hasClass('disabled')) return;
             var id = $(this).data('id');
@@ -827,6 +894,13 @@
             $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
             $('#etiquetaSoporteNovedad').text('Soporte (jpg, png, pdf)');
             $('#novedad_nota').removeAttr('required');
+            saldosTransbordoListos = false;
+            $('#divFaltanteTransbordo').hide();
+            $('#divSaldosPendientesTransbordo').hide();
+            $('#novedad_faltante_transbordo_display').val('');
+            $('#novedad_faltante_transbordo').val('');
+            $('#tbodySaldosPendientesTransbordo').empty();
+            $('#resumenSaldosTransbordo').text('');
             abrirModalSeguro('modalNovedad');
         });
 
@@ -838,6 +912,13 @@
             $('#etiquetaSoporteNovedad').text('Soporte (jpg, png, pdf)');
             $('#novedad_clase').removeAttr('required');
             $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
+            $('#divFaltanteTransbordo').hide();
+            $('#divSaldosPendientesTransbordo').hide();
+            $('#novedad_faltante_transbordo_display').val('');
+            $('#novedad_faltante_transbordo').val('');
+            $('#tbodySaldosPendientesTransbordo').empty();
+            $('#resumenSaldosTransbordo').text('');
+            saldosTransbordoListos = false;
 
             if (tipo === 'VIAJE CANCELADO') {
                 claseSelect.append('<option value="DEVOLUCION TOTAL">DEVOLUCION TOTAL</option>');
@@ -921,6 +1002,28 @@
             $('#novedad_valor').val(raw);
         });
 
+        $('#novedad_faltante_transbordo_display').on('input', function() {
+            var raw = $(this).val().replace(/\./g, '').replace(/\D/g, '');
+            if (raw === '') {
+                $('#novedad_faltante_transbordo').val('');
+                $(this).val('');
+                $('#divSaldosPendientesTransbordo').hide();
+                $('#resumenSaldosTransbordo').text('');
+                return;
+            }
+            var formateado = parseInt(raw, 10).toLocaleString('es-CO');
+            $(this).val(formateado);
+            $('#novedad_faltante_transbordo').val(raw);
+
+            if ($('#novedad_tipo').val() === 'TRANSBORDO' && $('#novedad_clase').val() === 'CONSIGNACION PARCIAL') {
+                $('#divSaldosPendientesTransbordo').show();
+                if (!saldosTransbordoListos) {
+                    cargarSaldosPendientesTransbordo();
+                }
+                actualizarResumenSaldosTransbordo();
+            }
+        });
+
         $('#novedad_cuotas').on('input', function() {
             var max = parseInt($(this).attr('max')) || 3;
             var cuotas = parseInt($(this).val()) || 0;
@@ -952,8 +1055,36 @@
             } else if (tipo === 'TRANSBORDO') {
                 if (clase === 'CONSIGNACION TOTAL') {
                     $('#novedad_soporte').attr('required', true);
+                    $('#novedad_nota').removeAttr('required');
+                    $('#divFaltanteTransbordo').hide();
+                    $('#divSaldosPendientesTransbordo').hide();
+                    $('#novedad_faltante_transbordo_display').val('');
+                    $('#novedad_faltante_transbordo').val('');
+                    $('#tbodySaldosPendientesTransbordo').empty();
+                    $('#resumenSaldosTransbordo').text('');
+                    saldosTransbordoListos = false;
+                } else if (clase === 'CONSIGNACION PARCIAL') {
+                    $('#novedad_soporte').attr('required', true);
+                    $('#novedad_nota').attr('required', true);
+                    $('#divFaltanteTransbordo').show();
+                    var faltanteActual = $('#novedad_faltante_transbordo_display').val().replace(/\./g, '').replace(/\D/g, '');
+                    if (faltanteActual && parseInt(faltanteActual, 10) > 0) {
+                        $('#divSaldosPendientesTransbordo').show();
+                        if (!saldosTransbordoListos) {
+                            cargarSaldosPendientesTransbordo();
+                        }
+                        actualizarResumenSaldosTransbordo();
+                    }
                 } else {
                     $('#novedad_soporte').removeAttr('required');
+                    $('#novedad_nota').removeAttr('required');
+                    $('#divFaltanteTransbordo').hide();
+                    $('#divSaldosPendientesTransbordo').hide();
+                    $('#novedad_faltante_transbordo_display').val('');
+                    $('#novedad_faltante_transbordo').val('');
+                    $('#tbodySaldosPendientesTransbordo').empty();
+                    $('#resumenSaldosTransbordo').text('');
+                    saldosTransbordoListos = false;
                 }
             }
         });
@@ -986,15 +1117,29 @@
                     return;
                 }
                 var rawTransbordo = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
-                if (claseTransbordo === 'CONSIGNACION TOTAL') {
+                if (claseTransbordo === 'CONSIGNACION TOTAL' || claseTransbordo === 'CONSIGNACION PARCIAL') {
                     if (!$('#novedad_soporte').val()) {
                         Swal.fire('Error', 'El soporte PDF de consignación es obligatorio.', 'error');
                         return;
                     }
                     if (!rawTransbordo || parseInt(rawTransbordo, 10) <= 0) {
-                        Swal.fire('Error', 'El valor es obligatorio para CONSIGNACION TOTAL.', 'error');
+                        Swal.fire('Error', 'El valor es obligatorio para ' + claseTransbordo + '.', 'error');
                         return;
                     }
+                }
+                if (claseTransbordo === 'CONSIGNACION PARCIAL') {
+                    var rawFaltante = $('#novedad_faltante_transbordo_display').val().replace(/\./g, '').replace(/\D/g, '');
+                    if (!rawFaltante || parseInt(rawFaltante, 10) <= 0) {
+                        Swal.fire('Error', 'El valor faltante es obligatorio para CONSIGNACION PARCIAL.', 'error');
+                        return;
+                    }
+                    if (!$('#novedad_nota').val().trim()) {
+                        Swal.fire('Error', 'La observación es obligatoria para CONSIGNACION PARCIAL.', 'error');
+                        return;
+                    }
+                    $('#novedad_faltante_transbordo').val(rawFaltante);
+                } else {
+                    $('#novedad_faltante_transbordo').val('');
                 }
                 $('#novedad_valor').val(rawTransbordo);
             } else {

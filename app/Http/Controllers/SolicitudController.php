@@ -184,17 +184,17 @@ class SolicitudController extends Controller
             ->pluck('ide')
             ->unique()
             ->toArray();
-        $idsConTransbordoConsignacionTotal = DB::table('novedades')
+        $idsConTransbordoAnulable = DB::table('novedades')
             ->whereIn('ide', $idsPagina)
             ->where('tipo_novedad', 'TRANSBORDO')
-            ->where('clase_novedad', 'CONSIGNACION TOTAL')
+            ->whereIn('clase_novedad', ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'])
             ->distinct()
             ->pluck('ide')
             ->toArray();
         foreach ($diarias as $diario) {
             $diario->total_faltante = $faltantePorIde[$diario->id] ?? 0;
             $diario->tiene_viaje_cancelado = in_array($diario->id, $viajeCanceladoIds);
-            $diario->puede_anular = in_array($diario->id, $idsConTransbordoConsignacionTotal);
+            $diario->puede_anular = in_array($diario->id, $idsConTransbordoAnulable);
         }
 
         return view('Solicitud.index', compact('vehiculos', 'placas', 'medios', 'diarias', 'userName', 'soloLectura', 'actual', 'clientes', 'estados', 'radicados', 'pagos', 'cargues', 'descargues', 'matriculas', 'manifiestos', 'sucursales', 'tipos', 'types', 'municipios', 'places', 'ciudades', 'trayectos', 'licencias', 'festivos', 'regionales', 'verCostoFleteSoloLectura'));
@@ -4030,8 +4030,9 @@ class SolicitudController extends Controller
                 'valor' => 'required|integer|min:0',
             ]);
 
-            // TRANSBORDO requiere subtipo (clase_novedad). Por ahora solo CONSIGNACION TOTAL
-            // tiene validaciones adicionales: soporte PDF y valor obligatorios.
+            // TRANSBORDO requiere subtipo (clase_novedad).
+            // CONSIGNACION TOTAL: valor > 0 y soporte PDF obligatorios.
+            // CONSIGNACION PARCIAL: valor > 0, faltante > 0, observación y soporte PDF obligatorios.
             if ($request->tipo_novedad === 'TRANSBORDO') {
                 $claseTransbordo = $request->input('clase_novedad');
                 $tiposTransbordo = ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL', 'SIN DEVOLUCION', 'COSTO POR TRAMO'];
@@ -4043,28 +4044,35 @@ class SolicitudController extends Controller
                     ], 422);
                 }
 
-                if ($claseTransbordo === 'CONSIGNACION TOTAL') {
-                    if ((int) $request->input('valor') <= 0) {
+                if (in_array($claseTransbordo, ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'], true) && (int) $request->input('valor') <= 0) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El valor es obligatorio para el transbordo de ' . $claseTransbordo . '.',
+                    ], 422);
+                }
+
+                if ($claseTransbordo === 'CONSIGNACION PARCIAL') {
+                    $faltanteParcial = $request->input('faltante_transbordo');
+                    if (! is_numeric($faltanteParcial) || (int) $faltanteParcial <= 0) {
                         return response()->json([
                             'success' => false,
-                            'message' => 'El valor es obligatorio para el transbordo de CONSIGNACION TOTAL.',
+                            'message' => 'El valor faltante es obligatorio para el transbordo de CONSIGNACION PARCIAL.',
                         ], 422);
                     }
 
-                    if (! $request->hasFile('soporte')) {
+                    if (trim((string) $request->input('nota')) === '') {
                         return response()->json([
                             'success' => false,
-                            'message' => 'El soporte PDF de consignación es obligatorio.',
+                            'message' => 'La observación es obligatoria para el transbordo de CONSIGNACION PARCIAL.',
                         ], 422);
                     }
+                }
 
-                    $extensionTransbordo = strtolower($request->file('soporte')->getClientOriginalExtension());
-                    if ($extensionTransbordo !== 'pdf') {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'El soporte de consignación debe ser un archivo PDF.',
-                        ], 422);
-                    }
+                if (in_array($claseTransbordo, ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'], true) && ! $request->hasFile('soporte')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El soporte PDF de consignación es obligatorio.',
+                    ], 422);
                 }
 
                 // TRANSBORDO solo admite soporte PDF (cualquier subtipo).
@@ -4136,6 +4144,19 @@ class SolicitudController extends Controller
                 $peticion = DB::table('peticiones')->where('id', $request->ide)->first();
                 $valorSaldo = floatval($peticion->valor_saldo ?? 0);
                 $faltante = max(0, $valor - $valorSaldo);
+            }
+
+            // CONSIGNACION PARCIAL: descontar el faltante en los saldos seleccionados
+            // de la misma placa; lo que no alcance a cubrirse queda como valor_faltante.
+            if ($request->tipo_novedad === 'TRANSBORDO' && $request->input('clase_novedad') === 'CONSIGNACION PARCIAL') {
+                $faltanteParcial = (int) $request->input('faltante_transbordo', 0);
+                $saldosSeleccionados = $request->input('saldos_ids', []);
+                if (! is_array($saldosSeleccionados)) {
+                    $saldosSeleccionados = [];
+                }
+
+                $resultadoDescuento = $this->aplicarDescuentosTransbordoSaldos($solicitud, $faltanteParcial, $saldosSeleccionados, $usuario, $ahora);
+                $faltante += $resultadoDescuento['restante'];
             }
 
             if ($faltante > 0) {
@@ -4214,14 +4235,14 @@ class SolicitudController extends Controller
                 : back()->with('error', 'El registro ya se encuentra anulado.');
         }
 
-        $tieneConsignacionTotal = DB::table('novedades')
+        $tieneTransbordoAnulable = DB::table('novedades')
             ->where('ide', $id)
             ->where('tipo_novedad', 'TRANSBORDO')
-            ->where('clase_novedad', 'CONSIGNACION TOTAL')
+            ->whereIn('clase_novedad', ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'])
             ->exists();
 
-        if (! $tieneConsignacionTotal) {
-            $mensaje = 'El registro no tiene una novedad TRANSBORDO con tipo CONSIGNACION TOTAL.';
+        if (! $tieneTransbordoAnulable) {
+            $mensaje = 'El registro no tiene una novedad TRANSBORDO con tipo CONSIGNACION TOTAL o CONSIGNACION PARCIAL.';
 
             return $request->ajax()
                 ? response()->json(['success' => false, 'message' => $mensaje], 422)
@@ -4688,6 +4709,157 @@ class SolicitudController extends Controller
             $resultado['descontado'] += $aDescontar;
 
             Log::info("Descuento automático aplicado: origen {$origenManifiesto} -> {$destino->razon} valor {$aDescontar}");
+        }
+
+        $resultado['restante'] = $restante;
+
+        return $resultado;
+    }
+
+    /**
+     * Endpoint: saldos pendientes (visibles en /saldos) de la misma placa de una solicitud.
+     */
+    public function saldosPendientesPlaca($ide)
+    {
+        $solicitud = DB::table('solicitudes')->where('id', $ide)->first();
+        if (! $solicitud) {
+            return response()->json([]);
+        }
+
+        return response()->json($this->obtenerSaldosPendientesPlaca($solicitud));
+    }
+
+    /**
+     * Lista los servicios de la misma placa que están en /saldos (confirmado = AC,
+     * pago_completo = NO, paytype de saldo) con su SALDO TOTAL disponible (> 0).
+     */
+    private function obtenerSaldosPendientesPlaca($solicitud)
+    {
+        $placa = $solicitud->placa ?? null;
+        if (! $placa) {
+            return [];
+        }
+
+        $incluidos = ['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE'];
+        $excluidosPaytype = ['CONTADO', 'CONTADO AM.', 'CONTADO PM.'];
+        $excluidosStates = ['Servicio cancelado', 'ANULADO'];
+
+        $candidatos = DB::table('peticiones')
+            ->where('placa', $placa)
+            ->where('id', '!=', $solicitud->id)
+            ->where('confirmado', 'AC')
+            ->where('pago_completo', 'NO')
+            ->whereNotNull('razon')
+            ->whereIn('paytype', $incluidos)
+            ->whereNotIn('paytype', $excluidosPaytype)
+            ->whereNotIn('states', $excluidosStates)
+            ->orderBy('fecha_cargue', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($candidatos->isEmpty()) {
+            return [];
+        }
+
+        $ids = $candidatos->pluck('id')->all();
+        $manifiestos = $candidatos->pluck('razon')->filter()->unique()->all();
+
+        $novedadesSums = DB::table('novedades')
+            ->whereIn('manifiesto', $manifiestos)
+            ->where('tipo_novedad', '!=', 'ACUERDO DE PAGO')
+            ->select('manifiesto', DB::raw('SUM(valor) as total_novedades'))
+            ->groupBy('manifiesto')
+            ->pluck('total_novedades', 'manifiesto');
+
+        $trasladosSums = DB::table('novedades')
+            ->where('tipo_novedad', 'ACUERDO DE PAGO')
+            ->whereIn('ide_aplicado', $ids)
+            ->select('ide_aplicado', DB::raw('SUM(valor) as total_traslado'))
+            ->groupBy('ide_aplicado')
+            ->pluck('total_traslado', 'ide_aplicado');
+
+        $resultado = [];
+        foreach ($candidatos as $c) {
+            $totalNovedades = floatval($novedadesSums[$c->razon] ?? 0) + floatval($trasladosSums[$c->id] ?? 0);
+            $saldoTotal = floatval($c->valor_saldo ?? 0) - $totalNovedades;
+            if ($saldoTotal <= 0) {
+                continue;
+            }
+
+            $resultado[] = [
+                'id' => $c->id,
+                'manifiesto' => $c->razon,
+                'saldo_total' => (int) round($saldoTotal),
+            ];
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Aplica el faltante de un TRANSBORDO CONSIGNACION PARCIAL sobre los saldos
+     * seleccionados. Crea una novedad DESCUENTO por cada saldo afectado y confirma
+     * automáticamente los saldos que quedan totalmente cubiertos.
+     *
+     * @return array{descontado:int, restante:int}
+     */
+    private function aplicarDescuentosTransbordoSaldos($solicitud, $faltante, $saldosIds, $usuario, $ahora)
+    {
+        $resultado = ['descontado' => 0, 'restante' => (int) $faltante];
+
+        if (! $solicitud || $faltante <= 0 || empty($saldosIds)) {
+            return $resultado;
+        }
+
+        $saldosIds = array_map('intval', (array) $saldosIds);
+        $elegibles = $this->obtenerSaldosPendientesPlaca($solicitud);
+        $origenManifiesto = $solicitud->razon ?? '';
+        $restante = (int) $faltante;
+
+        foreach ($elegibles as $saldo) {
+            if ($restante <= 0) {
+                break;
+            }
+            if (! in_array((int) $saldo['id'], $saldosIds, true)) {
+                continue;
+            }
+
+            $saldoTotal = (int) $saldo['saldo_total'];
+            if ($saldoTotal <= 0) {
+                continue;
+            }
+
+            $aDescontar = min($restante, $saldoTotal);
+
+            DB::table('novedades')->insert([
+                'ide' => $saldo['id'],
+                'placa' => $solicitud->placa,
+                'manifiesto' => $saldo['manifiesto'],
+                'manifiesto_origen' => $origenManifiesto,
+                'tipo_novedad' => 'DESCUENTO',
+                'clase_novedad' => null,
+                'valor' => $aDescontar,
+                'valor_faltante' => 0,
+                'cuotas' => 0,
+                'nota' => 'Descuento por transbordo (CONSIGNACION PARCIAL) del manifiesto ' . $origenManifiesto,
+                'soporte' => null,
+                'update_user' => $usuario,
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+            ]);
+
+            if ($aDescontar >= $saldoTotal) {
+                DB::table('solicitudes')->where('id', $saldo['id'])->update([
+                    'confirmado' => 'SI',
+                    'fecha_pago_saldo' => $ahora->toDateString(),
+                    'nota_ps' => 'DESCUENTO AUTOMATICO',
+                ]);
+            }
+
+            $restante -= $aDescontar;
+            $resultado['descontado'] += $aDescontar;
+
+            Log::info("Descuento por transbordo parcial aplicado: origen {$origenManifiesto} -> {$saldo['manifiesto']} valor {$aDescontar}");
         }
 
         $resultado['restante'] = $restante;

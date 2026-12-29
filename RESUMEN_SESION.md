@@ -53,7 +53,7 @@ Definidos en `SolicitudController@guardarNovedad`.
 |---|---|---|
 | AUXILIARES | costo (resta) | resta a `solicitudes.costo`; excedente → faltante |
 | PUNTO NO CARGADO | costo (resta) | resta a `costo`; excedente → faltante |
-| TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante. Subtipo en `clase_novedad`: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`. `CONSIGNACION TOTAL` exige valor > 0 y soporte PDF; habilita el botón ANULAR |
+| TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante. Subtipo en `clase_novedad`: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`. `CONSIGNACION TOTAL` exige valor > 0 y soporte PDF. `CONSIGNACION PARCIAL` exige valor > 0, faltante > 0, observación y soporte PDF, y descuenta el faltante en saldos pendientes seleccionados de la placa. Ambos habilitan el botón ANULAR |
 | TIPOLOGIA DE VEHICULO | costo (resta) | **nuevo** — resta a `costo`; excedente → faltante; permite observación en `nota` |
 | PUNTO ADICIONAL | costo (suma) | suma a `costo` |
 | AVERIA | saldo (resta) | excedente sobre `valor_saldo` → faltante |
@@ -311,12 +311,16 @@ Al crear permisos nuevos: `php artisan permission:cache-reset`.
 ### TRANSBORDO — subtipo
 - En el modal NOVEDAD de `/solicitud` y `/histórico`, al elegir `TRANSBORDO` aparece el select **Tipo** (reutiliza `novedad_clase`, name `clase_novedad`) con: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`.
 - `clase_novedad` se guarda en `novedades.clase_novedad`.
-- Por ahora solo `CONSIGNACION TOTAL` tiene reglas especiales: `valor > 0` obligatorio, soporte **PDF** obligatorio; la nota no es obligatoria. Las demás opciones siguen el comportamiento general de TRANSBORDO.
-- Una novedad `TRANSBORDO` + `clase_novedad = 'CONSIGNACION TOTAL'` habilita el botón **ANULAR** del registro en `/solicitud`.
+- `CONSIGNACION TOTAL`: `valor > 0` obligatorio, soporte **PDF** obligatorio; la nota no es obligatoria.
+- `CONSIGNACION PARCIAL`: `valor > 0`, **Faltante** (`faltante_transbordo`) > 0, observación (`nota`) y soporte **PDF** obligatorios.
+  - En el modal aparece el campo **Faltante** debajo de Valor. Al digitar el faltante se consulta `GET /solicitud/{ide}/saldos-pendientes` (`saldosPendientesPlaca`) que lista los servicios de la misma placa que están en `/saldos` (confirmado `AC`, `pago_completo = 'NO'`, paytype de saldo) con su `SALDO TOTAL`, en una tabla MANIFIESTO (checkbox) + SALDO TOTAL.
+  - Se pueden seleccionar varios manifiestos (`saldos_ids[]`); al guardar, `aplicarDescuentosTransbordoSaldos()` crea una novedad **`DESCUENTO`** en cada saldo seleccionado (con `manifiesto_origen` = manifiesto del transbordo) hasta cubrir el faltante. Si cubre todo el saldo del destino, lo confirma automáticamente (`confirmado = 'SI'`, `fecha_pago_saldo`, `nota_ps = 'DESCUENTO AUTOMATICO'`).
+  - Lo que no alcance a cubrirse queda en `novedades.valor_faltante` del TRANSBORDO → bloquea la placa hasta un `ACUERDO DE PAGO` (flujo normal de faltantes).
+- Tanto `CONSIGNACION TOTAL` como `CONSIGNACION PARCIAL` habilitan el botón **ANULAR** del registro en `/solicitud`. (Las demás opciones siguen el comportamiento general de TRANSBORDO.)
 
 ### ANULAR en `/solicitud`
 - Nueva columna **ANULAR** después de CERRAR; color `#45f0df`; ícono `far fa-window-close` (mismo de CANCELAR) en el encabezado y en el botón.
-- Botón deshabilitado por defecto; se habilita solo si el registro tiene una novedad `TRANSBORDO` / `CONSIGNACION TOTAL` (consulta `$idsConTransbordoConsignacionTotal` en `SolicitudController@index` y atributo `$diario->puede_anular`).
+- Botón deshabilitado por defecto; se habilita solo si el registro tiene una novedad `TRANSBORDO` con `clase_novedad` `CONSIGNACION TOTAL` o `CONSIGNACION PARCIAL` (consulta `$idsConTransbordoAnulable` en `SolicitudController@index` y atributo `$diario->puede_anular`).
 - Al hacer clic abre el modal **Anular registro** con el campo obligatorio **NOTA ANULACION**. Al guardar:
   - `PUT /solicitud/{id}/anular` → `SolicitudController@anular`
   - Guarda en `solicitudes`: `anuluser` (usuario autenticado), `anuldate` (hora Colombia), `anulnote` (nota).

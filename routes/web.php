@@ -93,6 +93,7 @@ Route::post('/solicitud/anticipos/confirmar', [SolicitudController::class, 'conf
 Route::post('/solicitud/novedad/guardar', [SolicitudController::class, 'guardarNovedad'])->name('solicitud.guardarNovedad');
 Route::get('/solicitud/novedad/detalle/{manifiesto}', [SolicitudController::class, 'detalleNovedades'])->name('solicitud.detalleNovedades');
 Route::get('/solicitud/novedad/placa/{placa}', [SolicitudController::class, 'detalleNovedadesPorPlaca'])->name('solicitud.detalleNovedadesPorPlaca');
+Route::get('/solicitud/{ide}/saldos-pendientes', [SolicitudController::class, 'saldosPendientesPlaca'])->name('solicitud.saldosPendientesPlaca');
 Route::get('/registro-novedades', [SolicitudController::class, 'registroNovedades'])->name('solicitud.registroNovedades');
 Route::post('/registro-novedades/{id}/liquidacion', [SolicitudController::class, 'subirLiquidacionNovedad'])->name('solicitud.subirLiquidacionNovedad');
 Route::get('/registro-novedades/soporte/{id}', [SolicitudController::class, 'showSoporteNovedad'])->name('solicitud.novedadSoporte');
