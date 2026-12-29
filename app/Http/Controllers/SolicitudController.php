@@ -4066,6 +4066,17 @@ class SolicitudController extends Controller
                         ], 422);
                     }
                 }
+
+                // TRANSBORDO solo admite soporte PDF (cualquier subtipo).
+                if ($request->hasFile('soporte')) {
+                    $extensionTransbordo = strtolower($request->file('soporte')->getClientOriginalExtension());
+                    if ($extensionTransbordo !== 'pdf') {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'El soporte de transbordo debe ser un archivo PDF.',
+                        ], 422);
+                    }
+                }
             }
 
             $soporte = null;

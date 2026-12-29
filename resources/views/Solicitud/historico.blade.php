@@ -780,7 +780,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" style="font-size: 13px;">Soporte (jpg, png, pdf)</label>
+                            <label class="form-label" style="font-size: 13px;" id="etiquetaSoporteNovedad">Soporte (jpg, png, pdf)</label>
                             <input type="file" class="form-control form-control-sm" id="novedad_soporte" name="soporte" accept=".jpg,.jpeg,.png,.pdf">
                         </div>
                     </div>
@@ -825,6 +825,7 @@
             $('#novedad_nota').prop('readonly', false);
             $('#novedad_valor_display').prop('readonly', false);
             $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
+            $('#etiquetaSoporteNovedad').text('Soporte (jpg, png, pdf)');
             $('#novedad_nota').removeAttr('required');
             abrirModalSeguro('modalNovedad');
         });
@@ -834,6 +835,7 @@
             var claseSelect = $('#novedad_clase');
             claseSelect.empty().append('<option value="" disabled selected>Seleccione...</option>');
             $('#etiquetaClaseNovedad').text('Clase de novedad');
+            $('#etiquetaSoporteNovedad').text('Soporte (jpg, png, pdf)');
             $('#novedad_clase').removeAttr('required');
             $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
 
@@ -867,6 +869,7 @@
                 $('#novedad_valor_display').attr('required', true);
                 $('#novedad_clase').attr('required', true);
                 $('#novedad_soporte').attr('accept', '.pdf');
+                $('#etiquetaSoporteNovedad').text('Soporte (pdf)');
             } else if (tipo === 'PENDIENTES') {
                 claseSelect.append('<option value="CONGELAR">CONGELAR</option>');
                 claseSelect.append('<option value="DESCONGELAR">DESCONGELAR</option>');
