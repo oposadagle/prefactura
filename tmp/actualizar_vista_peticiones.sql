@@ -256,7 +256,10 @@ CREATE VIEW peticiones AS
             a.factura,
             a.fenv_cumplido,
             a.modalidad,
-            a.regional
+            a.regional,
+            a.anuluser,
+            a.anuldate,
+            a.anulnote
            FROM solicitudes a
              LEFT JOIN vehiculos b ON a.placa::text = b.placa::text
              LEFT JOIN clientesa c ON a.cliente::text = c.nombre::text
@@ -426,7 +429,10 @@ CREATE VIEW peticiones AS
             consultabase.factura,
             consultabase.fenv_cumplido,
             consultabase.modalidad,
-            consultabase.regional
+            consultabase.regional,
+            consultabase.anuluser,
+            consultabase.anuldate,
+            consultabase.anulnote
            FROM consultabase
         )
  SELECT id,
@@ -471,8 +477,8 @@ CREATE VIEW peticiones AS
     pagarsaldo,
     cedula_saldo,
     facele,
-    state,
-    states,
+    (CASE WHEN anuldate IS NOT NULL THEN 'ANULADO'::text ELSE state END)::character varying(50) AS state,
+    (CASE WHEN anuldate IS NOT NULL THEN 'ANULADO'::text ELSE states END)::character varying(50) AS states,
     states_date,
     color,
     font,
@@ -587,5 +593,8 @@ CREATE VIEW peticiones AS
     factura,
     fenv_cumplido,
     modalidad,
-    regional
+    regional,
+    anuluser,
+    anuldate,
+    anulnote
    FROM calculo_valor_saldo;

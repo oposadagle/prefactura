@@ -239,9 +239,17 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
 ### 3.10 TRANSBORDO
 
 - **Grupo:** costo (resta).
-- Igual funcionamiento que AUXILIARES:
-  - Pago pendiente: resta de `solicitudes.costo`; excedente → faltante.
+- Al elegirlo en el modal aparece el select **Tipo** (`clase_novedad`) con 4 opciones: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`.
+- **Efecto en costo/saldo** (igual que AUXILIARES):
+  - Pago pendiente: resta de `solicitudes.costo`; excedente → `valor_faltante`.
   - Pago completo: todo a `valor_faltante`, sin tocar `costo`.
+- **`CONSIGNACION TOTAL`** (reglas implementadas por ahora):
+  - Se usa cuando el conductor devuelve todo el dinero.
+  - **Valor obligatorio y mayor a 0**.
+  - **Soporte PDF obligatorio** (archivo de consignación).
+  - **Nota no obligatoria**.
+  - Al guardarse, el registro queda habilitado en `/solicitud` para aplicar la **anulación** (botón ANULAR).
+- Los otros subtipos (`CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`) se guardan en `clase_novedad` pero por ahora no tienen validaciones ni lógica adicional específica.
 
 ### 3.11 VIAJE CANCELADO
 
@@ -280,6 +288,7 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
 | `/congelado` (Histórico estatus) | `NOVEDADES = SUM(valor)` por `ide` (excepto ACUERDO DE PAGO). |
 | `/historico` | Botón NOVEDAD con faltante y modal DETALLE; no recalcula totales. |
 | `/registro-novedades` | Tabla plana de todas las novedades con `estado`, `liquidacion`, `fecha_liquidacion` y demás campos (solo `sara.ortiz@glecolombia.com`). |
+| `/registros-anulados` | Registros con estado **ANULADO**, filtrados por año y mes de `anuldate` (por defecto año/mes actual). Mismas columnas de Contable y tesorería (sin columnas de edición/acción), ESTADO = ANULADO y al final NOTA ANULACION, FECHA ANULACION y USUARIO ANULACION. |
 
 ---
 
@@ -323,3 +332,17 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
 2. **Tipos de saldo:** no modifican `solicitudes` ni `valor_saldo` en base de datos; el descuento es virtual en las vistas mediante la suma de NOVEDADES del manifiesto. Si `valor > valor_saldo`, el excedente se guarda en `valor_faltante`, pero la vista resta el `valor` completo.
 3. **Pago completo:** para todos los tipos distintos de `PUNTO ADICIONAL`, `ACUERDO DE PAGO` y `VIAJE CANCELADO`, si el pago ya está completo todo el valor va a `valor_faltante` y no se modifica `costo`. La placa queda bloqueada hasta el acuerdo de pago.
 4. **`SEMANAL` vs `OPERACIONES`:** en `/solicitud` el selector de `paytype` ya no ofrece `SEMANAL`; las nuevas selecciones se guardan como `OPERACIONES`. Los registros históricos con `SEMANAL` no se modificaron.
+
+---
+
+## 8. Anulación de servicios (estado ANULADO)
+
+- **Habilitación:** en `/solicitud` (Registros activos) existe la columna **ANULAR** (color `#45f0df`, ícono `far fa-window-close`). El botón está deshabilitado por defecto y se habilita únicamente si el registro tiene una novedad `TRANSBORDO` con `clase_novedad = 'CONSIGNACION TOTAL'`.
+- **Modal:** campo **NOTA ANULACION** obligatorio.
+- **Al guardar** (`PUT /solicitud/{id}/anular` → `SolicitudController@anular`):
+  - `solicitudes.anuluser` = usuario autenticado.
+  - `solicitudes.anuldate` = fecha/hora (America/Bogota).
+  - `solicitudes.anulnote` = nota ingresada.
+- **Estado ANULADO:** `solicitudes.states`/`state` son columnas generadas y no se actualizan directamente; la vista `peticiones` devuelve `state` y `states` = `'ANULADO'` cuando `anuldate IS NOT NULL` (además expone `anuluser`, `anuldate`, `anulnote`).
+- **Exclusión:** los registros anulados dejan de mostrarse en `/solicitud`, `/historico` y demás vistas operativas que filtran `states` (se incluyó `'ANULADO'` en los `$excluidos`).
+- **Nuevo menú:** **Masivos > Operaciones > Registros anulados** (debajo de Registro histórico), ruta `GET /registros-anulados` → `SolicitudController@anulados`, filtrado por año y mes de `anuldate` (por defecto el año y mes actuales).

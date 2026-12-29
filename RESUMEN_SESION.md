@@ -53,7 +53,7 @@ Definidos en `SolicitudController@guardarNovedad`.
 |---|---|---|
 | AUXILIARES | costo (resta) | resta a `solicitudes.costo`; excedente → faltante |
 | PUNTO NO CARGADO | costo (resta) | resta a `costo`; excedente → faltante |
-| TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante |
+| TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante. Subtipo en `clase_novedad`: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`. `CONSIGNACION TOTAL` exige valor > 0 y soporte PDF; habilita el botón ANULAR |
 | TIPOLOGIA DE VEHICULO | costo (resta) | **nuevo** — resta a `costo`; excedente → faltante; permite observación en `nota` |
 | PUNTO ADICIONAL | costo (suma) | suma a `costo` |
 | AVERIA | saldo (resta) | excedente sobre `valor_saldo` → faltante |
@@ -280,6 +280,13 @@ Al crear permisos nuevos: `php artisan permission:cache-reset`.
   ```
 - Crear permiso `acuerdo` (si no existe) y limpiar cache de Spatie.
 - Verificar que `abrirModalSeguro` esté en el footer desplegado.
+- **Anulación (dic-2026):** aplicar en `solicitudes`:
+  ```sql
+  ALTER TABLE solicitudes ADD COLUMN anuluser VARCHAR NULL;
+  ALTER TABLE solicitudes ADD COLUMN anuldate TIMESTAMP NULL;
+  ALTER TABLE solicitudes ADD COLUMN anulnote TEXT NULL;
+  ```
+  y actualizar la vista `peticiones` para exponer `anuluser`, `anuldate`, `anulnote` y calcular `state`/`states` como `ANULADO` cuando `anuldate IS NOT NULL`. Usar `tmp/actualizar_vista_peticiones_anulados.sql` (generado desde la definición local actual; si producción difiere, aplicar los 4 cambios indicados en la sección 12.1 sobre su propia definición).
 
 ---
 
@@ -296,6 +303,42 @@ Al crear permisos nuevos: `php artisan permission:cache-reset`.
 1. ¿Aplicar la misma regla de CONTADO a las novedades **propias** (que descuenten solo VALOR A PAGAR y no SALDO TOTAL)? Actualmente el id 25453 muestra SALDO TOTAL = −200000 por su propia AVERIA.
 2. Confirmar si el traslado debe mostrarse también en otras vistas además de Contable y tesorería / Anticipos diarios / Saldos.
 3. Revisar si el hook `aplicarAcuerdosPendientesPlaca` cubre todos los escenarios (servicio creado sin placa y luego asignada).
+
+---
+
+## 12.1 Anulación de servicios (ANULADO) y subtipos de TRANSBORDO (dic-2026)
+
+### TRANSBORDO — subtipo
+- En el modal NOVEDAD de `/solicitud` y `/histórico`, al elegir `TRANSBORDO` aparece el select **Tipo** (reutiliza `novedad_clase`, name `clase_novedad`) con: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`.
+- `clase_novedad` se guarda en `novedades.clase_novedad`.
+- Por ahora solo `CONSIGNACION TOTAL` tiene reglas especiales: `valor > 0` obligatorio, soporte **PDF** obligatorio; la nota no es obligatoria. Las demás opciones siguen el comportamiento general de TRANSBORDO.
+- Una novedad `TRANSBORDO` + `clase_novedad = 'CONSIGNACION TOTAL'` habilita el botón **ANULAR** del registro en `/solicitud`.
+
+### ANULAR en `/solicitud`
+- Nueva columna **ANULAR** después de CERRAR; color `#45f0df`; ícono `far fa-window-close` (mismo de CANCELAR) en el encabezado y en el botón.
+- Botón deshabilitado por defecto; se habilita solo si el registro tiene una novedad `TRANSBORDO` / `CONSIGNACION TOTAL` (consulta `$idsConTransbordoConsignacionTotal` en `SolicitudController@index` y atributo `$diario->puede_anular`).
+- Al hacer clic abre el modal **Anular registro** con el campo obligatorio **NOTA ANULACION**. Al guardar:
+  - `PUT /solicitud/{id}/anular` → `SolicitudController@anular`
+  - Guarda en `solicitudes`: `anuluser` (usuario autenticado), `anuldate` (hora Colombia), `anulnote` (nota).
+- **Importante:** `solicitudes.states` y `solicitudes.state` son **columnas generadas** en PostgreSQL (no se pueden actualizar). El estado lógico `ANULADO` se expone a través de la vista **`peticiones`**: `states`/`state` = `'ANULADO'` cuando `solicitudes.anuldate IS NOT NULL` (se agregaron también `anuluser`, `anuldate`, `anulnote` al final de la vista).
+- Gracias a la vista, los registros anulados quedan excluidos de `/solicitud` (Registros activos), `/historico` (Registro histórico) y demás vistas que filtran `states` (se agregó `'ANULADO'` a los `$excluidos` de los controladores y exports).
+
+### Nuevo menú: Registros anulados
+- Ubicación: **Masivos > Operaciones > Registros anulados** (debajo de Registro histórico), visible con permiso `solicitud.historico`.
+- Ruta `GET /registros-anulados` → `SolicitudController@anulados` → vista `resources/views/Solicitud/registros_anulados.blade.php`.
+- Lista registros con `peticiones.states = 'ANULADO'`, filtrados por **año y mes de `anuldate`** (por defecto año y mes actuales).
+- Columnas: las mismas de **Contable y tesorería** (menos columnas de edición/acción), con **ESTADO = ANULADO** y al final: **NOTA ANULACION**, **FECHA ANULACION**, **USUARIO ANULACION**.
+- Incluye modal DETALLE de novedades.
+
+### Archivos nuevos / modificados
+- `database/migrations/2026_12_29_000000_add_anulacion_fields_to_solicitudes_table.php` (nuevo: `anuluser`, `anuldate`, `anulnote` en `solicitudes`).
+- `resources/views/Solicitud/registros_anulados.blade.php` (nuevo).
+- `resources/views/Solicitud/index.blade.php` (columna/modal ANULAR, subtipo TRANSBORDO).
+- `resources/views/Solicitud/historico.blade.php` (subtipo TRANSBORDO).
+- `resources/views/components/header.blade.php` (menú Registros anulados).
+- `routes/web.php` (rutas `solicitud.anulados`, `solicitud.anular`).
+- `app/Http/Controllers/SolicitudController.php` (métodos `anulados`, `anular`, validación TRANSBORDO, exclusión ANULADO).
+- `tmp/actualizar_vista_peticiones.sql` y `tmp/actualizar_vista_peticiones_anulados.sql` (definición actualizada de la vista `peticiones`).
 
 ---
 

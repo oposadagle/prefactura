@@ -13,7 +13,7 @@ class DiariasExport implements FromCollection, WithHeadings
      */
     public function collection()
     {
-        $excluidos = ['Servicio finalizado', 'Servicio cancelado'];
+        $excluidos = ['Servicio finalizado', 'Servicio cancelado', 'ANULADO'];
         return DB::table('peticiones')
                     ->select('id','fecha_solicitud','fecha_cargue','hora_cargue','fecha_descargue','hora_descargue','nit','cliente','origen','destino','ejecutivo',
                              'tipo_vehiculo','tipo_trayecto','placa','costo','conductor','cedula_conductor','telefono_conductor','usuario_gps','clave_gps',

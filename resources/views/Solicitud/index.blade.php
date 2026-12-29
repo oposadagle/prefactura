@@ -567,6 +567,7 @@
                             @can('cierres')
                                 <th class="celdas" style="color: #FFFFFF;border: 1px solid #0c213a;">☑️ CERRAR</th>
                             @endcan
+                            <th class="celdas" style="color: #45f0df;border: 1px solid #0c213a;"><i class="far fa-window-close" style="color: #45f0df;"></i> ANULAR</th>
                             <th class="celdas" style="color: #CAF4FF;border: 1px solid #0c213a;">REGIONAL</th>
                             <th class="celdas" style="color: #CAF4FF;border: 1px solid #0c213a;">ORIGEN</th>
                             <th class="celdas" style="color: #CAF4FF;border: 1px solid #0c213a;">DESTINO</th>
@@ -1139,6 +1140,17 @@
                                                 class="fas fa-angle-double-right" style="color: white"></i></a>
                                     </td>
                                 @endcan
+
+                                <td class="celdas"
+                                    style="border: 1px solid #9FAACC;padding-top:10px;padding-bottom:10px;">
+                                    @php $puedeAnular = $diario->puede_anular ?? false; @endphp
+                                    <a href="javascript:void(0);" data-id="{{ $diario->id }}"
+                                        class="btn btn-icon-square-xs py-0 my-0 btn-anular {{ $puedeAnular ? '' : 'disabled' }}"
+                                        style="background-color: #45f0df; {{ $puedeAnular ? '' : 'opacity: 0.4; pointer-events: none;' }}"
+                                        title="{{ $puedeAnular ? 'Anular servicio' : 'Requiere novedad TRANSBORDO tipo CONSIGNACION TOTAL' }}">
+                                        <i class="far fa-window-close" style="color: white"></i>
+                                    </a>
+                                </td>
 
                                 @php
                                     $usuariosEditables = ['david.molina@glecolombia.com', 'magaly.gil@glecolombia.com'];
@@ -2645,7 +2657,7 @@
                         <select class="form-select" id="novedad_clase" name="clase_novedad">
                             <option value="" disabled selected>Seleccione...</option>
                         </select>
-                        <label>Clase de novedad</label>
+                        <label id="etiquetaClaseNovedad">Clase de novedad</label>
                     </div>
 
                     <div id="divCamposBasicos">
@@ -2686,6 +2698,33 @@
     </div>
 </div>
 
+<!-- Modal ANULAR -->
+<div class="modal fade" id="modalAnular" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" style="color: white;">Anular registro</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formAnular" novalidate>
+                    <input type="hidden" id="anular_id" name="id">
+                    <div class="form-floating mb-3">
+                        <textarea class="form-control" id="anular_nota" name="nota" placeholder="Nota anulación"
+                            style="height: 100px;" required></textarea>
+                        <label>NOTA ANULACION</label>
+                    </div>
+                    <div class="d-flex justify-content-end" style="gap: 8px;">
+                        <button type="button" class="btn btn-soft-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-sm" id="btnGuardarAnular"
+                            style="background-color: #45f0df; color: #000; font-weight: bold;">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
     $(document).ready(function() {
         $('.btn-novedad').click(function() {
@@ -2706,9 +2745,11 @@
             $('#divPendienteExcel').hide();
             $('#divCamposBasicos').show();
             $('#divCuotas').hide();
+            $('#etiquetaClaseNovedad').text('Clase de novedad');
+            $('#novedad_clase').removeAttr('required').empty().append('<option value="" disabled selected>Seleccione...</option>');
             $('#novedad_nota').prop('readonly', false);
             $('#novedad_valor_display').prop('readonly', false);
-            $('#novedad_soporte').removeAttr('required');
+            $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
             $('#novedad_nota').removeAttr('required');
             abrirModalSeguro('modalNovedad');
         });
@@ -2717,6 +2758,9 @@
             var tipo = $(this).val();
             var claseSelect = $('#novedad_clase');
             claseSelect.empty().append('<option value="" disabled selected>Seleccione...</option>');
+            $('#etiquetaClaseNovedad').text('Clase de novedad');
+            $('#novedad_clase').removeAttr('required');
+            $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
 
             if (tipo === 'VIAJE CANCELADO') {
                 claseSelect.append('<option value="DEVOLUCION TOTAL">DEVOLUCION TOTAL</option>');
@@ -2732,6 +2776,22 @@
                 $('#novedad_valor').val(anticipo);
                 $('#novedad_soporte').attr('required', true);
                 $('#novedad_nota').attr('required', true);
+            } else if (tipo === 'TRANSBORDO') {
+                claseSelect.append('<option value="CONSIGNACION TOTAL">CONSIGNACION TOTAL</option>');
+                claseSelect.append('<option value="CONSIGNACION PARCIAL">CONSIGNACION PARCIAL</option>');
+                claseSelect.append('<option value="SIN DEVOLUCION">SIN DEVOLUCION</option>');
+                claseSelect.append('<option value="COSTO POR TRAMO">COSTO POR TRAMO</option>');
+                $('#etiquetaClaseNovedad').text('Tipo');
+                $('#divClaseNovedad').show();
+                $('#divPendienteExcel').hide();
+                $('#divCamposBasicos').show();
+                $('#divCuotas').hide();
+                $('#novedad_nota').prop('readonly', false);
+                $('#novedad_nota').removeAttr('required');
+                $('#novedad_valor_display').prop('readonly', false);
+                $('#novedad_valor_display').attr('required', true);
+                $('#novedad_clase').attr('required', true);
+                $('#novedad_soporte').attr('accept', '.pdf');
             } else if (tipo === 'PENDIENTES') {
                 claseSelect.append('<option value="CONGELAR">CONGELAR</option>');
                 claseSelect.append('<option value="DESCONGELAR">DESCONGELAR</option>');
@@ -2799,15 +2859,24 @@
         });
 
         $('#novedad_clase').change(function() {
-            if ($('#novedad_tipo').val() !== 'VIAJE CANCELADO') return;
+            var tipo = $('#novedad_tipo').val();
             var clase = $(this).val();
-            var anticipo = parseInt($('#novedad_anticipo').val()) || 0;
-            if (clase === 'DEVOLUCION TOTAL') {
-                $('#novedad_valor_display').val(anticipo.toLocaleString('es-CO'));
-                $('#novedad_valor').val(anticipo);
-                $('#novedad_valor_display').prop('readonly', true);
-            } else {
-                $('#novedad_valor_display').prop('readonly', false);
+
+            if (tipo === 'VIAJE CANCELADO') {
+                var anticipo = parseInt($('#novedad_anticipo').val()) || 0;
+                if (clase === 'DEVOLUCION TOTAL') {
+                    $('#novedad_valor_display').val(anticipo.toLocaleString('es-CO'));
+                    $('#novedad_valor').val(anticipo);
+                    $('#novedad_valor_display').prop('readonly', true);
+                } else {
+                    $('#novedad_valor_display').prop('readonly', false);
+                }
+            } else if (tipo === 'TRANSBORDO') {
+                if (clase === 'CONSIGNACION TOTAL') {
+                    $('#novedad_soporte').attr('required', true);
+                } else {
+                    $('#novedad_soporte').removeAttr('required');
+                }
             }
         });
 
@@ -2832,6 +2901,24 @@
                 }
                 var raw = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
                 $('#novedad_valor').val(raw);
+            } else if (tipo === 'TRANSBORDO') {
+                var claseTransbordo = $('#novedad_clase').val();
+                if (!claseTransbordo) {
+                    Swal.fire('Error', 'Debe seleccionar el tipo de transbordo.', 'error');
+                    return;
+                }
+                var rawTransbordo = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
+                if (claseTransbordo === 'CONSIGNACION TOTAL') {
+                    if (!$('#novedad_soporte').val()) {
+                        Swal.fire('Error', 'El soporte PDF de consignación es obligatorio.', 'error');
+                        return;
+                    }
+                    if (!rawTransbordo || parseInt(rawTransbordo, 10) <= 0) {
+                        Swal.fire('Error', 'El valor es obligatorio para CONSIGNACION TOTAL.', 'error');
+                        return;
+                    }
+                }
+                $('#novedad_valor').val(rawTransbordo);
             } else {
                 var raw = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
                 $('#novedad_valor').val(raw);
@@ -2857,6 +2944,63 @@
                 error: function(xhr) {
                     var msg = 'Error al guardar la novedad.';
                     if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    }
+                    Swal.fire('Error', msg, 'error');
+                }
+            });
+        });
+    });
+
+    $(document).ready(function() {
+        $('.btn-anular').on('click', function(e) {
+            e.preventDefault();
+            if ($(this).hasClass('disabled')) return;
+
+            var id = $(this).data('id');
+            $('#anular_id').val(id);
+            $('#anular_nota').val('');
+            abrirModalSeguro('modalAnular');
+            setTimeout(function() { $('#anular_nota').focus(); }, 300);
+        });
+
+        $('#formAnular').on('submit', function(e) {
+            e.preventDefault();
+
+            var id = $('#anular_id').val();
+            var nota = $('#anular_nota').val().trim();
+            if (!nota) {
+                Swal.fire('Error', 'La nota de anulación es obligatoria.', 'error');
+                return;
+            }
+
+            var btn = $('#btnGuardarAnular');
+            btn.prop('disabled', true).text('Guardando...');
+
+            $.ajax({
+                url: '{{ url("solicitud") }}/' + id + '/anular',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    _method: 'PUT',
+                    nota: nota
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire('Anulado', response.message || 'Registro anulado correctamente.', 'success')
+                            .then(function() { location.reload(); });
+                    } else {
+                        btn.prop('disabled', false).text('Guardar');
+                        Swal.fire('Error', response.message || 'No se pudo anular el registro.', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    btn.prop('disabled', false).text('Guardar');
+                    var msg = 'No se pudo anular el registro.';
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        var errors = xhr.responseJSON.errors;
+                        msg = errors[Object.keys(errors)[0]][0] || msg;
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
                         msg = xhr.responseJSON.message;
                     }
                     Swal.fire('Error', msg, 'error');

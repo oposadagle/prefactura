@@ -759,7 +759,7 @@
                         <select class="form-select" id="novedad_clase" name="clase_novedad">
                             <option value="" disabled selected>Seleccione...</option>
                         </select>
-                        <label>Clase de novedad</label>
+                        <label id="etiquetaClaseNovedad">Clase de novedad</label>
                     </div>
 
                     <div id="divCamposBasicos">
@@ -820,9 +820,11 @@
             $('#divPendienteExcel').hide();
             $('#divCamposBasicos').show();
             $('#divCuotas').hide();
+            $('#etiquetaClaseNovedad').text('Clase de novedad');
+            $('#novedad_clase').removeAttr('required').empty().append('<option value="" disabled selected>Seleccione...</option>');
             $('#novedad_nota').prop('readonly', false);
             $('#novedad_valor_display').prop('readonly', false);
-            $('#novedad_soporte').removeAttr('required');
+            $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
             $('#novedad_nota').removeAttr('required');
             abrirModalSeguro('modalNovedad');
         });
@@ -831,6 +833,9 @@
             var tipo = $(this).val();
             var claseSelect = $('#novedad_clase');
             claseSelect.empty().append('<option value="" disabled selected>Seleccione...</option>');
+            $('#etiquetaClaseNovedad').text('Clase de novedad');
+            $('#novedad_clase').removeAttr('required');
+            $('#novedad_soporte').removeAttr('required').attr('accept', '.jpg,.jpeg,.png,.pdf');
 
             if (tipo === 'VIAJE CANCELADO') {
                 claseSelect.append('<option value="DEVOLUCION TOTAL">DEVOLUCION TOTAL</option>');
@@ -846,6 +851,22 @@
                 $('#novedad_valor').val(anticipo);
                 $('#novedad_soporte').attr('required', true);
                 $('#novedad_nota').attr('required', true);
+            } else if (tipo === 'TRANSBORDO') {
+                claseSelect.append('<option value="CONSIGNACION TOTAL">CONSIGNACION TOTAL</option>');
+                claseSelect.append('<option value="CONSIGNACION PARCIAL">CONSIGNACION PARCIAL</option>');
+                claseSelect.append('<option value="SIN DEVOLUCION">SIN DEVOLUCION</option>');
+                claseSelect.append('<option value="COSTO POR TRAMO">COSTO POR TRAMO</option>');
+                $('#etiquetaClaseNovedad').text('Tipo');
+                $('#divClaseNovedad').show();
+                $('#divPendienteExcel').hide();
+                $('#divCamposBasicos').show();
+                $('#divCuotas').hide();
+                $('#novedad_nota').prop('readonly', false);
+                $('#novedad_nota').removeAttr('required');
+                $('#novedad_valor_display').prop('readonly', false);
+                $('#novedad_valor_display').attr('required', true);
+                $('#novedad_clase').attr('required', true);
+                $('#novedad_soporte').attr('accept', '.pdf');
             } else if (tipo === 'PENDIENTES') {
                 claseSelect.append('<option value="CONGELAR">CONGELAR</option>');
                 claseSelect.append('<option value="DESCONGELAR">DESCONGELAR</option>');
@@ -913,15 +934,24 @@
         });
 
         $('#novedad_clase').change(function() {
-            if ($('#novedad_tipo').val() !== 'VIAJE CANCELADO') return;
+            var tipo = $('#novedad_tipo').val();
             var clase = $(this).val();
-            var anticipo = parseInt($('#novedad_anticipo').val()) || 0;
-            if (clase === 'DEVOLUCION TOTAL') {
-                $('#novedad_valor_display').val(anticipo.toLocaleString('es-CO'));
-                $('#novedad_valor').val(anticipo);
-                $('#novedad_valor_display').prop('readonly', true);
-            } else {
-                $('#novedad_valor_display').prop('readonly', false);
+
+            if (tipo === 'VIAJE CANCELADO') {
+                var anticipo = parseInt($('#novedad_anticipo').val()) || 0;
+                if (clase === 'DEVOLUCION TOTAL') {
+                    $('#novedad_valor_display').val(anticipo.toLocaleString('es-CO'));
+                    $('#novedad_valor').val(anticipo);
+                    $('#novedad_valor_display').prop('readonly', true);
+                } else {
+                    $('#novedad_valor_display').prop('readonly', false);
+                }
+            } else if (tipo === 'TRANSBORDO') {
+                if (clase === 'CONSIGNACION TOTAL') {
+                    $('#novedad_soporte').attr('required', true);
+                } else {
+                    $('#novedad_soporte').removeAttr('required');
+                }
             }
         });
 
@@ -946,6 +976,24 @@
                 }
                 var raw = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
                 $('#novedad_valor').val(raw);
+            } else if (tipo === 'TRANSBORDO') {
+                var claseTransbordo = $('#novedad_clase').val();
+                if (!claseTransbordo) {
+                    Swal.fire('Error', 'Debe seleccionar el tipo de transbordo.', 'error');
+                    return;
+                }
+                var rawTransbordo = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
+                if (claseTransbordo === 'CONSIGNACION TOTAL') {
+                    if (!$('#novedad_soporte').val()) {
+                        Swal.fire('Error', 'El soporte PDF de consignación es obligatorio.', 'error');
+                        return;
+                    }
+                    if (!rawTransbordo || parseInt(rawTransbordo, 10) <= 0) {
+                        Swal.fire('Error', 'El valor es obligatorio para CONSIGNACION TOTAL.', 'error');
+                        return;
+                    }
+                }
+                $('#novedad_valor').val(rawTransbordo);
             } else {
                 var raw = $('#novedad_valor_display').val().replace(/\./g, '').replace(/\D/g, '');
                 $('#novedad_valor').val(raw);

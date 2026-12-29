@@ -90,7 +90,7 @@ class SolicitudController extends Controller
         $ciudades = $municipios->map(function ($municipio) {
             return ['value' => $municipio->municipio, 'text' => $municipio->municipio];
         });
-        $excluidos = ['Servicio finalizado', 'Servicio cancelado'];
+        $excluidos = ['Servicio finalizado', 'Servicio cancelado', 'ANULADO'];
 
         $clientes = DB::table('peticiones')->select('cliente')->distinct()->whereNotIn('states', $excluidos)->orderBy('cliente')->get();
         $estados = DB::table('peticiones')->select('states')->distinct()->whereNotIn('states', $excluidos)->get();
@@ -184,9 +184,17 @@ class SolicitudController extends Controller
             ->pluck('ide')
             ->unique()
             ->toArray();
+        $idsConTransbordoConsignacionTotal = DB::table('novedades')
+            ->whereIn('ide', $idsPagina)
+            ->where('tipo_novedad', 'TRANSBORDO')
+            ->where('clase_novedad', 'CONSIGNACION TOTAL')
+            ->distinct()
+            ->pluck('ide')
+            ->toArray();
         foreach ($diarias as $diario) {
             $diario->total_faltante = $faltantePorIde[$diario->id] ?? 0;
             $diario->tiene_viaje_cancelado = in_array($diario->id, $viajeCanceladoIds);
+            $diario->puede_anular = in_array($diario->id, $idsConTransbordoConsignacionTotal);
         }
 
         return view('Solicitud.index', compact('vehiculos', 'placas', 'medios', 'diarias', 'userName', 'soloLectura', 'actual', 'clientes', 'estados', 'radicados', 'pagos', 'cargues', 'descargues', 'matriculas', 'manifiestos', 'sucursales', 'tipos', 'types', 'municipios', 'places', 'ciudades', 'trayectos', 'licencias', 'festivos', 'regionales', 'verCostoFleteSoloLectura'));
@@ -268,7 +276,7 @@ class SolicitudController extends Controller
         $userName = Auth::user()->name;
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
         $incluidos = (['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE']);
-        $excluidos = (['Servicio cancelado']);
+        $excluidos = (['Servicio cancelado', 'ANULADO']);
 
         // Rango de fechas (por defecto, últimos 3 meses)
         $fechaInicio = $request->input('fecha_inicio');
@@ -426,7 +434,7 @@ class SolicitudController extends Controller
         $userName = Auth::user()->name;
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
         $incluidos = (['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE']);
-        $excluidos = (['Servicio cancelado']);
+        $excluidos = (['Servicio cancelado', 'ANULADO']);
 
         $startOfLastMonth = Carbon::now()->subMonth()->startOfMonth()->toDateString();
         $endOfCurrentMonth = Carbon::now()->endOfMonth()->toDateString();
@@ -572,7 +580,7 @@ class SolicitudController extends Controller
         $userName = Auth::user()->name;
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
         $incluidos = (['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE']);
-        $excluidos = (['Servicio cancelado']);
+        $excluidos = (['Servicio cancelado', 'ANULADO']);
         $excluidosPaytype = (['CONTADO', 'CONTADO AM.', 'CONTADO PM.']);
 
         // Los servicios con pago completo (pago_completo = 'SI') no tienen saldo
@@ -620,7 +628,7 @@ class SolicitudController extends Controller
         $userName = Auth::user()->name;
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
         $incluidos = ['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE'];
-        $excluidos = ['Servicio cancelado'];
+        $excluidos = ['Servicio cancelado', 'ANULADO'];
         $excluidosPaytype = ['CONTADO', 'CONTADO AM.', 'CONTADO PM.'];
 
         // Fecha de pago del saldo: fecha_pago_saldo o, si está vacía, la fecha
@@ -638,6 +646,7 @@ class SolicitudController extends Controller
                 ->whereNotNull('s.razon')
                 ->whereIn('s.paytype', $incluidos)
                 ->whereNotIn('s.paytype', $excluidosPaytype)
+                ->whereNull('s.anuldate')
                 ->whereNotIn('s.states', $excluidos);
         };
 
@@ -792,7 +801,7 @@ class SolicitudController extends Controller
     {
         $userName = Auth::user()->name;
         $incluidos = (['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE']);
-        $excluidos = (['Servicio cancelado']);
+        $excluidos = (['Servicio cancelado', 'ANULADO']);
 
         $fechasDisponibles = DB::table('peticiones')
             ->join('solicitudes', 'peticiones.id', '=', 'solicitudes.id')
@@ -1574,7 +1583,7 @@ class SolicitudController extends Controller
         ];
 
         $incluidos = ['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE'];
-        $excluidos = ['Servicio cancelado'];
+        $excluidos = ['Servicio cancelado', 'ANULADO'];
         $festivos = DB::table('festivos')->pluck('festivo')->toArray();
 
         $callback = function () use ($incluidos, $excluidos, $festivos, $fechaInicio, $fechaFin, $buscar) {
@@ -4021,6 +4030,44 @@ class SolicitudController extends Controller
                 'valor' => 'required|integer|min:0',
             ]);
 
+            // TRANSBORDO requiere subtipo (clase_novedad). Por ahora solo CONSIGNACION TOTAL
+            // tiene validaciones adicionales: soporte PDF y valor obligatorios.
+            if ($request->tipo_novedad === 'TRANSBORDO') {
+                $claseTransbordo = $request->input('clase_novedad');
+                $tiposTransbordo = ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL', 'SIN DEVOLUCION', 'COSTO POR TRAMO'];
+
+                if (! in_array($claseTransbordo, $tiposTransbordo, true)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Debe seleccionar el tipo de transbordo.',
+                    ], 422);
+                }
+
+                if ($claseTransbordo === 'CONSIGNACION TOTAL') {
+                    if ((int) $request->input('valor') <= 0) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'El valor es obligatorio para el transbordo de CONSIGNACION TOTAL.',
+                        ], 422);
+                    }
+
+                    if (! $request->hasFile('soporte')) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'El soporte PDF de consignación es obligatorio.',
+                        ], 422);
+                    }
+
+                    $extensionTransbordo = strtolower($request->file('soporte')->getClientOriginalExtension());
+                    if ($extensionTransbordo !== 'pdf') {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'El soporte de consignación debe ser un archivo PDF.',
+                        ], 422);
+                    }
+                }
+            }
+
             $soporte = null;
             if ($request->hasFile('soporte')) {
                 $file = $request->file('soporte');
@@ -4090,6 +4137,100 @@ class SolicitudController extends Controller
 
             return response()->json(['success' => false, 'message' => 'Error al guardar la novedad.'], 500);
         }
+    }
+
+    public function anulados(Request $request)
+    {
+        $userName = Auth::user()->name;
+        $festivos = DB::table('festivos')->pluck('festivo')->toArray();
+
+        $hoy = Carbon::now('America/Bogota');
+        $year = (int) $request->input('year', $hoy->year);
+        $month = (int) $request->input('month', $hoy->month);
+        if ($month < 1 || $month > 12) {
+            $month = $hoy->month;
+        }
+
+        $years = DB::table('peticiones')
+            ->where('states', 'ANULADO')
+            ->whereNotNull('anuldate')
+            ->selectRaw('DISTINCT EXTRACT(YEAR FROM anuldate) AS year')
+            ->orderBy('year', 'desc')
+            ->pluck('year')
+            ->map(fn ($y) => (int) $y)
+            ->toArray();
+        if (! in_array($year, $years)) {
+            $years[] = $year;
+            rsort($years);
+        }
+
+        $diarias = DB::table('peticiones')
+            ->where('states', 'ANULADO')
+            ->whereRaw('EXTRACT(YEAR FROM anuldate) = ?', [$year])
+            ->whereRaw('EXTRACT(MONTH FROM anuldate) = ?', [$month])
+            ->orderBy('anuldate', 'desc')
+            ->get();
+
+        $this->enriquecerAnticipos($diarias, $festivos);
+
+        $mesesNombre = [
+            1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+            5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+            9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre',
+        ];
+
+        return view('Solicitud.registros_anulados', compact('diarias', 'userName', 'year', 'month', 'years', 'mesesNombre'));
+    }
+
+    public function anular(Request $request, $id)
+    {
+        $request->validate([
+            'nota' => 'required|string|max:1000',
+        ], [
+            'nota.required' => 'La nota de anulación es obligatoria.',
+        ]);
+
+        $solicitud = DB::table('solicitudes')->where('id', $id)->first();
+        if (! $solicitud) {
+            return $request->ajax()
+                ? response()->json(['success' => false, 'message' => 'Solicitud no encontrada.'], 404)
+                : back()->with('error', 'Solicitud no encontrada.');
+        }
+
+        if ($solicitud->anuldate !== null) {
+            return $request->ajax()
+                ? response()->json(['success' => false, 'message' => 'El registro ya se encuentra anulado.'], 422)
+                : back()->with('error', 'El registro ya se encuentra anulado.');
+        }
+
+        $tieneConsignacionTotal = DB::table('novedades')
+            ->where('ide', $id)
+            ->where('tipo_novedad', 'TRANSBORDO')
+            ->where('clase_novedad', 'CONSIGNACION TOTAL')
+            ->exists();
+
+        if (! $tieneConsignacionTotal) {
+            $mensaje = 'El registro no tiene una novedad TRANSBORDO con tipo CONSIGNACION TOTAL.';
+
+            return $request->ajax()
+                ? response()->json(['success' => false, 'message' => $mensaje], 422)
+                : back()->with('error', $mensaje);
+        }
+
+        $ahora = Carbon::now('America/Bogota');
+        $usuario = auth()->user()->name ?? auth()->user()->email ?? 'sistema';
+
+        DB::table('solicitudes')->where('id', $id)->update([
+            'anuluser' => $usuario,
+            'anuldate' => $ahora,
+            'anulnote' => trim($request->nota),
+        ]);
+
+        if ($request->ajax()) {
+            return response()->json(['success' => true, 'message' => 'Registro anulado correctamente.']);
+        }
+
+        return back()->with('success', 'Registro anulado correctamente.');
     }
 
     public function detalleNovedades($manifiesto)
@@ -4313,7 +4454,7 @@ class SolicitudController extends Controller
     private function aplicarCuotasAcuerdo($ideAcuerdo)
     {
         $incluidos = ['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE'];
-        $excluidos = ['Servicio cancelado'];
+        $excluidos = ['Servicio cancelado', 'ANULADO'];
 
         $acuerdo = DB::table('novedades')
             ->where('ide', $ideAcuerdo)
@@ -4380,7 +4521,7 @@ class SolicitudController extends Controller
         }
 
         $incluidos = ['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE'];
-        $excluidos = ['Servicio cancelado'];
+        $excluidos = ['Servicio cancelado', 'ANULADO'];
 
         $nuevoServicio = DB::table('peticiones')->where('id', $nuevoServicioId)->first();
         if (! $nuevoServicio || ! in_array($nuevoServicio->paytype, $incluidos) || in_array($nuevoServicio->states, $excluidos)) {

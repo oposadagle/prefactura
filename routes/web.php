@@ -50,6 +50,7 @@ Route::get('/estatus', [SolicitudController::class, 'estatus'])->name('solicitud
 Route::get('/prefacturas', [SolicitudController::class, 'prefacturas'])->name('solicitud.prefacturas');
 Route::get('/prefacturas-original', [SolicitudController::class, 'prefacturasOriginal'])->name('solicitud.prefacturas.original');
 Route::get('/historico', [SolicitudController::class, 'historico'])->name('solicitud.historico');
+Route::get('/registros-anulados', [SolicitudController::class, 'anulados'])->name('solicitud.anulados');
 Route::get('/infoestatus', [SolicitudController::class, 'infoestatus'])->name('solicitud.infoestatus');
 Route::get('/congelado', [SolicitudController::class, 'congelado'])->name('solicitud.congelado');
 Route::get('/total', [SolicitudController::class, 'total'])->name('solicitud.total');
@@ -78,6 +79,7 @@ Route::put('/solicitud/{id}/update14', [solicitudController::class, 'update14'])
 Route::put('/solicitud/{id}/update15', [solicitudController::class, 'update15'])->name('solicitud.update15');
 Route::put('/solicitud/{id}/update16', [solicitudController::class, 'update16'])->name('solicitud.update16');
 Route::put('/solicitud/{id}/update17', [SolicitudController::class, 'update17'])->name('solicitud.update17');
+Route::put('/solicitud/{id}/anular', [SolicitudController::class, 'anular'])->name('solicitud.anular');
 Route::put('/solicitud/{id}/aprobar', [SolicitudController::class, 'aprobar'])->name('solicitud.aprobar');
 Route::put('/solicitud/{id}/rechazar', [SolicitudController::class, 'rechazar'])->name('solicitud.rechazar');
 Route::put('/solicitud/{id}/verificar', [SolicitudController::class, 'verificar'])->name('solicitud.verificar');

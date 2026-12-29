@@ -13,7 +13,7 @@ class DiariosExport implements FromCollection, WithHeadings, WithMapping
     public function collection()
     {
         $incluidos = (['PM. ANTICIPAR', 'AM. ANTICIPAR', 'CONTADO', 'CONTADO AM.', 'CONTADO PM.', 'ANTICIPO NOCHE']);
-        $excluidos = (['Servicio finalizado', 'Servicio cancelado']);
+        $excluidos = (['Servicio finalizado', 'Servicio cancelado', 'ANULADO']);
         $startOfLastMonth = Carbon::now()->subMonth()->startOfMonth()->toDateString();
         $endOfCurrentMonth = Carbon::now()->endOfMonth()->toDateString();
 
