@@ -53,7 +53,7 @@ Definidos en `SolicitudController@guardarNovedad`.
 |---|---|---|
 | AUXILIARES | costo (resta) | resta a `solicitudes.costo`; excedente → faltante |
 | PUNTO NO CARGADO | costo (resta) | resta a `costo`; excedente → faltante |
-| TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante. Subtipo en `clase_novedad`: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`. `CONSIGNACION TOTAL` exige valor > 0 y soporte PDF. `CONSIGNACION PARCIAL` exige valor > 0, faltante > 0, observación y soporte PDF, y descuenta el faltante en saldos pendientes seleccionados de la placa. Ambos habilitan el botón ANULAR |
+| TRANSBORDO | costo (resta) | resta a `costo`; excedente → faltante (excepto `SIN DEVOLUCION`, que no toca el costo). Subtipo en `clase_novedad`: `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL`, `SIN DEVOLUCION`, `COSTO POR TRAMO`. `CONSIGNACION TOTAL`: valor > 0 y soporte PDF. `CONSIGNACION PARCIAL`: valor > 0, faltante > 0, observación y soporte PDF, descuenta el faltante en saldos seleccionados. `SIN DEVOLUCION`: valor > 0 y observación (sin soporte obligatorio); usa el valor completo como faltante para descontar de los saldos seleccionados. Los tres habilitan ANULAR |
 | TIPOLOGIA DE VEHICULO | costo (resta) | **nuevo** — resta a `costo`; excedente → faltante; permite observación en `nota` |
 | PUNTO ADICIONAL | costo (suma) | suma a `costo` |
 | AVERIA | saldo (resta) | excedente sobre `valor_saldo` → faltante |
@@ -316,11 +316,16 @@ Al crear permisos nuevos: `php artisan permission:cache-reset`.
   - En el modal aparece el campo **Faltante** debajo de Valor. Al digitar el faltante se consulta `GET /solicitud/{ide}/saldos-pendientes` (`saldosPendientesPlaca`) que lista los servicios de la misma placa que están en `/saldos` (confirmado `AC`, `pago_completo = 'NO'`, paytype de saldo) con su `SALDO TOTAL`, en una tabla MANIFIESTO (checkbox) + SALDO TOTAL.
   - Se pueden seleccionar varios manifiestos (`saldos_ids[]`); al guardar, `aplicarDescuentosTransbordoSaldos()` crea una novedad **`DESCUENTO`** en cada saldo seleccionado (con `manifiesto_origen` = manifiesto del transbordo) hasta cubrir el faltante. Si cubre todo el saldo del destino, lo confirma automáticamente (`confirmado = 'SI'`, `fecha_pago_saldo`, `nota_ps = 'DESCUENTO AUTOMATICO'`).
   - Lo que no alcance a cubrirse queda en `novedades.valor_faltante` del TRANSBORDO → bloquea la placa hasta un `ACUERDO DE PAGO` (flujo normal de faltantes).
-- Tanto `CONSIGNACION TOTAL` como `CONSIGNACION PARCIAL` habilitan el botón **ANULAR** del registro en `/solicitud`. (Las demás opciones siguen el comportamiento general de TRANSBORDO.)
+- `SIN DEVOLUCION`: el conductor no devuelve nada.
+  - **No modifica `solicitudes.costo`** ni genera faltante por la regla normal de TRANSBORDO: el **Valor completo se usa como faltante** para descontar de los saldos pendientes seleccionados de la placa.
+  - **Valor > 0** y **observación (`nota`) obligatorios**; soporte PDF **no obligatorio** (si se sube, debe ser PDF).
+  - Al digitar el Valor se carga la misma lista de saldos pendientes (checkbox + MANIFIESTO + SALDO TOTAL). Se descuentan los saldos seleccionados creando novedades `DESCUENTO` (con `manifiesto_origen` del transbordo) y confirmando automáticamente los saldos totalmente cubiertos.
+  - El remanente no cubierto se guarda en `novedades.valor_faltante` → bloquea la placa hasta un `ACUERDO DE PAGO`.
+- `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL` y `SIN DEVOLUCION` habilitan el botón **ANULAR** del registro en `/solicitud`. (`COSTO POR TRAMO` sigue el comportamiento general de TRANSBORDO.)
 
 ### ANULAR en `/solicitud`
 - Nueva columna **ANULAR** después de CERRAR; color `#45f0df`; ícono `far fa-window-close` (mismo de CANCELAR) en el encabezado y en el botón.
-- Botón deshabilitado por defecto; se habilita solo si el registro tiene una novedad `TRANSBORDO` con `clase_novedad` `CONSIGNACION TOTAL` o `CONSIGNACION PARCIAL` (consulta `$idsConTransbordoAnulable` en `SolicitudController@index` y atributo `$diario->puede_anular`).
+- Botón deshabilitado por defecto; se habilita solo si el registro tiene una novedad `TRANSBORDO` con `clase_novedad` `CONSIGNACION TOTAL`, `CONSIGNACION PARCIAL` o `SIN DEVOLUCION` (consulta `$idsConTransbordoAnulable` en `SolicitudController@index` y atributo `$diario->puede_anular`).
 - Al hacer clic abre el modal **Anular registro** con el campo obligatorio **NOTA ANULACION**. Al guardar:
   - `PUT /solicitud/{id}/anular` → `SolicitudController@anular`
   - Guarda en `solicitudes`: `anuluser` (usuario autenticado), `anuldate` (hora Colombia), `anulnote` (nota).

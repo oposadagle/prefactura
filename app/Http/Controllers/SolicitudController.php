@@ -187,7 +187,7 @@ class SolicitudController extends Controller
         $idsConTransbordoAnulable = DB::table('novedades')
             ->whereIn('ide', $idsPagina)
             ->where('tipo_novedad', 'TRANSBORDO')
-            ->whereIn('clase_novedad', ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'])
+            ->whereIn('clase_novedad', ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL', 'SIN DEVOLUCION'])
             ->distinct()
             ->pluck('ide')
             ->toArray();
@@ -4044,7 +4044,7 @@ class SolicitudController extends Controller
                     ], 422);
                 }
 
-                if (in_array($claseTransbordo, ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'], true) && (int) $request->input('valor') <= 0) {
+                if (in_array($claseTransbordo, ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL', 'SIN DEVOLUCION'], true) && (int) $request->input('valor') <= 0) {
                     return response()->json([
                         'success' => false,
                         'message' => 'El valor es obligatorio para el transbordo de ' . $claseTransbordo . '.',
@@ -4064,6 +4064,13 @@ class SolicitudController extends Controller
                         return response()->json([
                             'success' => false,
                             'message' => 'La observación es obligatoria para el transbordo de CONSIGNACION PARCIAL.',
+                        ], 422);
+                    }
+                } elseif ($claseTransbordo === 'SIN DEVOLUCION') {
+                    if (trim((string) $request->input('nota')) === '') {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'La observación es obligatoria para el transbordo de SIN DEVOLUCION.',
                         ], 422);
                     }
                 }
@@ -4128,9 +4135,16 @@ class SolicitudController extends Controller
             $accionesSumaCosto = ['PUNTO ADICIONAL'];
             $accionesSaldo = ['AVERIA', 'DAÑO A TERCEROS', 'ESCOLTA Y CANDADO SATELITAL', 'HURTO', 'PENALIZACIONES'];
 
+            $esTransbordoSinDevolucion = $request->tipo_novedad === 'TRANSBORDO'
+                && $request->input('clase_novedad') === 'SIN DEVOLUCION';
+
             if (in_array($request->tipo_novedad, $accionesSumaCosto)) {
                 // PUNTO ADICIONAL siempre suma al costo
                 DB::table('solicitudes')->where('id', $request->ide)->increment('costo', $valor);
+            } elseif ($esTransbordoSinDevolucion) {
+                // SIN DEVOLUCION no afecta el costo: el valor completo se usa como faltante
+                // para descontar de los saldos seleccionados de la placa.
+                $faltante = 0;
             } elseif ($pagoCompleto) {
                 // El pago ya se realizó completo: el descuento no se puede aplicar al mismo id,
                 // por lo que todo el valor de la novedad pasa a faltante.
@@ -4146,16 +4160,20 @@ class SolicitudController extends Controller
                 $faltante = max(0, $valor - $valorSaldo);
             }
 
-            // CONSIGNACION PARCIAL: descontar el faltante en los saldos seleccionados
-            // de la misma placa; lo que no alcance a cubrirse queda como valor_faltante.
-            if ($request->tipo_novedad === 'TRANSBORDO' && $request->input('clase_novedad') === 'CONSIGNACION PARCIAL') {
-                $faltanteParcial = (int) $request->input('faltante_transbordo', 0);
+            // TRANSBORDO (CONSIGNACION PARCIAL o SIN DEVOLUCION): descontar el faltante
+            // en los saldos seleccionados de la misma placa; lo que no alcance a cubrirse
+            // queda como valor_faltante.
+            $claseTransbordoDescuento = $request->input('clase_novedad');
+            if ($request->tipo_novedad === 'TRANSBORDO' && in_array($claseTransbordoDescuento, ['CONSIGNACION PARCIAL', 'SIN DEVOLUCION'], true)) {
+                $faltanteDescuento = $claseTransbordoDescuento === 'SIN DEVOLUCION'
+                    ? $valor
+                    : (int) $request->input('faltante_transbordo', 0);
                 $saldosSeleccionados = $request->input('saldos_ids', []);
                 if (! is_array($saldosSeleccionados)) {
                     $saldosSeleccionados = [];
                 }
 
-                $resultadoDescuento = $this->aplicarDescuentosTransbordoSaldos($solicitud, $faltanteParcial, $saldosSeleccionados, $usuario, $ahora);
+                $resultadoDescuento = $this->aplicarDescuentosTransbordoSaldos($solicitud, $faltanteDescuento, $saldosSeleccionados, $usuario, $ahora, $claseTransbordoDescuento);
                 $faltante += $resultadoDescuento['restante'];
             }
 
@@ -4238,11 +4256,11 @@ class SolicitudController extends Controller
         $tieneTransbordoAnulable = DB::table('novedades')
             ->where('ide', $id)
             ->where('tipo_novedad', 'TRANSBORDO')
-            ->whereIn('clase_novedad', ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL'])
+            ->whereIn('clase_novedad', ['CONSIGNACION TOTAL', 'CONSIGNACION PARCIAL', 'SIN DEVOLUCION'])
             ->exists();
 
         if (! $tieneTransbordoAnulable) {
-            $mensaje = 'El registro no tiene una novedad TRANSBORDO con tipo CONSIGNACION TOTAL o CONSIGNACION PARCIAL.';
+            $mensaje = 'El registro no tiene una novedad TRANSBORDO con tipo CONSIGNACION TOTAL, CONSIGNACION PARCIAL o SIN DEVOLUCION.';
 
             return $request->ajax()
                 ? response()->json(['success' => false, 'message' => $mensaje], 422)
@@ -4803,7 +4821,7 @@ class SolicitudController extends Controller
      *
      * @return array{descontado:int, restante:int}
      */
-    private function aplicarDescuentosTransbordoSaldos($solicitud, $faltante, $saldosIds, $usuario, $ahora)
+    private function aplicarDescuentosTransbordoSaldos($solicitud, $faltante, $saldosIds, $usuario, $ahora, $claseTransbordo = 'CONSIGNACION PARCIAL')
     {
         $resultado = ['descontado' => 0, 'restante' => (int) $faltante];
 
@@ -4841,7 +4859,7 @@ class SolicitudController extends Controller
                 'valor' => $aDescontar,
                 'valor_faltante' => 0,
                 'cuotas' => 0,
-                'nota' => 'Descuento por transbordo (CONSIGNACION PARCIAL) del manifiesto ' . $origenManifiesto,
+                'nota' => 'Descuento por transbordo (' . $claseTransbordo . ') del manifiesto ' . $origenManifiesto,
                 'soporte' => null,
                 'update_user' => $usuario,
                 'created_at' => $ahora,
@@ -4859,7 +4877,7 @@ class SolicitudController extends Controller
             $restante -= $aDescontar;
             $resultado['descontado'] += $aDescontar;
 
-            Log::info("Descuento por transbordo parcial aplicado: origen {$origenManifiesto} -> {$saldo['manifiesto']} valor {$aDescontar}");
+            Log::info("Descuento por transbordo ({$claseTransbordo}) aplicado: origen {$origenManifiesto} -> {$saldo['manifiesto']} valor {$aDescontar}");
         }
 
         $resultado['restante'] = $restante;

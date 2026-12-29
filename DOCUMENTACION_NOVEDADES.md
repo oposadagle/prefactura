@@ -256,7 +256,13 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
   - Si el descuento cubre todo el SALDO TOTAL del manifiesto seleccionado, ese saldo se confirma automáticamente (`confirmado = 'SI'`, `fecha_pago_saldo`, `nota_ps = 'DESCUENTO AUTOMATICO'`); si queda saldo, permanece en `/saldos` con el nuevo saldo.
   - Lo que el faltante no alcance a cubrir (o si no se seleccionan saldos) queda en `novedades.valor_faltante` del TRANSBORDO → bloquea la placa hasta un `ACUERDO DE PAGO`.
   - También habilita el botón **ANULAR** del registro en `/solicitud`.
-- Los subtipos `SIN DEVOLUCION` y `COSTO POR TRAMO` se guardan en `clase_novedad` pero por ahora no tienen validaciones ni lógica adicional específica.
+- **`SIN DEVOLUCION`**:
+  - El conductor no devuelve dinero. **No modifica `solicitudes.costo`** ni aplica la regla general de costo/faltante de TRANSBORDO.
+  - **Valor mayor a 0** y **observación (`nota`) obligatorios**. Soporte PDF **no obligatorio** (si se sube, debe ser PDF).
+  - El **Valor completo se usa como faltante**: al digitarlo se carga la misma lista de saldos pendientes de la placa (checkbox + MANIFIESTO + SALDO TOTAL), se crean novedades `DESCUENTO` en los manifiestos seleccionados y se confirman automáticamente los saldos totalmente cubiertos.
+  - Si queda faltante sin cubrir, se guarda en `novedades.valor_faltante` → bloquea la placa hasta un `ACUERDO DE PAGO`.
+  - Habilita el botón **ANULAR** del registro en `/solicitud`.
+- `COSTO POR TRAMO` se guarda en `clase_novedad` pero por ahora no tiene validaciones ni lógica adicional específica.
 
 ### 3.11 VIAJE CANCELADO
 
@@ -344,7 +350,7 @@ El descuento no puede aplicarse al mismo servicio. Se ejecuta en dos pasos:
 
 ## 8. Anulación de servicios (estado ANULADO)
 
-- **Habilitación:** en `/solicitud` (Registros activos) existe la columna **ANULAR** (color `#45f0df`, ícono `far fa-window-close`). El botón está deshabilitado por defecto y se habilita únicamente si el registro tiene una novedad `TRANSBORDO` con `clase_novedad = 'CONSIGNACION TOTAL'` o `'CONSIGNACION PARCIAL'`.
+- **Habilitación:** en `/solicitud` (Registros activos) existe la columna **ANULAR** (color `#45f0df`, ícono `far fa-window-close`). El botón está deshabilitado por defecto y se habilita únicamente si el registro tiene una novedad `TRANSBORDO` con `clase_novedad = 'CONSIGNACION TOTAL'`, `'CONSIGNACION PARCIAL'` o `'SIN DEVOLUCION'`.
 - **Modal:** campo **NOTA ANULACION** obligatorio.
 - **Al guardar** (`PUT /solicitud/{id}/anular` → `SolicitudController@anular`):
   - `solicitudes.anuluser` = usuario autenticado.
